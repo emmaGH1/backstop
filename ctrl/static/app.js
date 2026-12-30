@@ -93,7 +93,12 @@
     if (window.location.pathname !== nextPath && !opts.fromPop) {
       window.history.pushState({ route: target }, "", nextPath);
     }
-    if (!opts.keepScroll) {
+    if (opts.scrollTo) {
+      requestAnimationFrame(() => {
+        const el = $(opts.scrollTo);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    } else if (!opts.keepScroll) {
       window.scrollTo({ top: 0, behavior: "auto" });
     }
   }
@@ -114,12 +119,18 @@
     const d = data.drill || {};
     const names = (data.connectors || []).map((c) => c.provider).join(" · ") || "none";
     const ok = data.ctrl_env_secrets === 0 && Boolean(d.ok);
-    const dot = $("telemetry-dot");
-    dot.className = `dot ${ok ? "ok" : "bad"}`;
-    const summary = d.ok
+
+    $("telemetry-dot").className = `dot ${ok ? "ok" : "bad"}`;
+    $("footer-status").textContent = d.ok
       ? `2 Sprites · deny * · ${d.env_secret_count} keys`
       : "drill: unreachable";
-    $("telemetry-summary").textContent = summary;
+
+    const probeText = data.box_append_only_http
+      ? `Box DELETE HTTP ${data.box_append_only_http}`
+      : "Box DELETE unprobed";
+    $("desk-telemetry-line").textContent = d.ok
+      ? `ctrl: ${data.ctrl_env_secrets} env keys · drill: deny *, ${d.env_secret_count} keys, cp ${d.checkpoint_id || "—"}, boot ${d.boot_id || "?"} · ${probeText}`
+      : `ctrl: ${data.ctrl_env_secrets} env keys · drill: unreachable`;
 
     $("pop-ctrl-keys").textContent = String(data.ctrl_env_secrets ?? "—");
     $("pop-connectors").textContent = names;
@@ -130,19 +141,9 @@
       ? `HTTP ${data.box_append_only_http} (${data.box_append_only_enforced ? "blocked" : "allowed"})`
       : "unprobed";
 
-    const c = data.counts || {};
-    $("l-total").textContent = String(c.total_runs ?? 0);
-    $("l-rot").textContent = String(c.silent_rot ?? 0);
-    $("l-proofs").textContent = String(c.box_proofs_uploaded ?? 0);
     if (data.box_append_only_http) {
-      $("l-proofs-label").textContent = `BOX PROOFS (DELETE ${data.box_append_only_http})`;
-      $("l-proofs-note").textContent = `DELETE probed HTTP ${data.box_append_only_http} (${fmtTime(data.box_append_only_checked_at)} UTC)`;
       $("ledger-subtitle").innerHTML = `Real runs audited from <code>Backstop/Inbox</code> with append-only proof certificates in <code>Backstop/Proofs</code> (DELETE probed HTTP <code>${esc(data.box_append_only_http)}</code>).`;
     }
-    $("l-iso").textContent = d.ok ? `${d.env_secret_count} keys` : "—";
-    $("l-iso-note").textContent = d.ok
-      ? `egress ${d.egress_policy} · checkpoint ${d.checkpoint_id || "—"}`
-      : "Drill worker status unavailable";
   }
 
   function renderLandingHeroCard() {
@@ -208,67 +209,133 @@
 
     if (idx === 0) {
       stage.innerHTML = `
-        <div>
-          <h3 class="walk-stage-title">Append-only Box connector</h3>
-          <p class="walk-stage-sub">Source backups are read from <code>Backstop/Inbox</code>; proof certificates are appended to <code>Backstop/Proofs</code>. The connector gateway blocks deletes and renames.</p>
+        <div class="win-chrome">
+          <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="win-tabs"><span class="win-tab mono">structural_diff · ${esc(rotRun.archive_name || "backup")}</span></div>
+          <span class="verdict-chip chip-${esc(rotRun.verdict || "neutral")}">${esc(rotRun.verdict || "—")}</span>
         </div>
-        <div class="walk-kv-grid">
-          <div class="kv-tile"><span class="k mono">DELETE PROBE</span><span class="v mono">${st.box_append_only_http ? `HTTP ${esc(st.box_append_only_http)} (denied)` : "pending probe"}</span></div>
-          <div class="kv-tile"><span class="k mono">PROOFS WRITTEN</span><span class="v mono">${esc((st.counts || {}).box_proofs_uploaded ?? "—")} files (.json + .md)</span></div>
-          <div class="kv-tile"><span class="k mono">LATEST SOURCE FILE ID</span><span class="v mono">${esc(rotRun.box_source_file_id || "—")}</span></div>
-          <div class="kv-tile"><span class="k mono">LATEST PROOF JSON ID</span><span class="v mono">${esc(rotRun.box_proof_json_id || "—")}</span></div>
+        <div class="win-content">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Artifact</th><th class="num">Baseline</th><th class="num">Restored</th><th class="num">Delta</th><th>Status</th></tr></thead>
+              <tbody>${buildDiffRows(rotRun.structural_diff, rotRun.snapshot)}</tbody>
+            </table>
+          </div>
+          <p class="win-note">Pinecone baseline record: <code>${esc(shortId(rotRun.pinecone_baseline_id))}</code> · Meta Muse check: <code>${esc(museRun.agent_model || "muse-ember-1.1")}</code> (${esc(museRun.agent_latency_ms || 0)} ms)</p>
         </div>
       `;
     } else if (idx === 1) {
       const names = (st.connectors || []).map((c) => c.provider).join(", ") || "box, pinecone, meta";
       stage.innerHTML = `
-        <div>
-          <h3 class="walk-stage-title">2-Sprite privilege boundary</h3>
-          <p class="walk-stage-sub">Archive extraction and generated Python execute strictly inside <code>backstop-drill</code>, isolated from every connector grant.</p>
+        <div class="win-chrome">
+          <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="win-tabs"><span class="win-tab mono">isolation_boundary.map</span></div>
+          <span class="status-chip status-OK">ENFORCED</span>
         </div>
-        <div class="arch-diagram">
-          <div class="arch-box">
-            <div class="arch-box-name mono">backstop-ctrl</div>
-            <div class="arch-kv"><span>Role</span><span class="mono">web + policy</span></div>
-            <div class="arch-kv"><span>Connectors</span><span class="mono">${esc(names)}</span></div>
-            <div class="arch-kv"><span>Env secrets</span><span class="mono">${esc(st.ctrl_env_secrets ?? 0)}</span></div>
+        <div class="win-content">
+          <div class="arch-diagram">
+            <div class="arch-box">
+              <div class="arch-box-name mono">backstop-ctrl</div>
+              <div class="arch-kv"><span>Role</span><span class="mono">web + policy</span></div>
+              <div class="arch-kv"><span>Connectors</span><span class="mono">${esc(names)}</span></div>
+              <div class="arch-kv"><span>Env secrets</span><span class="mono">${esc(st.ctrl_env_secrets ?? 0)}</span></div>
+            </div>
+            <div class="arch-arrow mono">──▶<br>keyed<br>RPC</div>
+            <div class="arch-box drill-box">
+              <div class="arch-box-name mono">backstop-drill</div>
+              <div class="arch-kv"><span>Egress</span><span class="mono warn-text">${esc(d.egress_policy || "deny *")}</span></div>
+              <div class="arch-kv"><span>Connectors</span><span class="mono">0</span></div>
+              <div class="arch-kv"><span>Env secrets</span><span class="mono pass-text">${esc(d.ok ? d.env_secret_count : 0)}</span></div>
+            </div>
           </div>
-          <div class="arch-arrow mono">──▶<br>keyed<br>RPC</div>
-          <div class="arch-box drill-box">
-            <div class="arch-box-name mono">backstop-drill</div>
-            <div class="arch-kv"><span>Egress</span><span class="mono amber-text">${esc(d.egress_policy || "deny *")}</span></div>
-            <div class="arch-kv"><span>Connectors</span><span class="mono">0</span></div>
-            <div class="arch-kv"><span>Env secrets</span><span class="mono pass-text">${esc(d.ok ? d.env_secret_count : 0)}</span></div>
-          </div>
+          <p class="win-note">Every untrusted tar/zip unpack and <code>python3 -I</code> script runs solely on <code>backstop-drill</code> with decoy canary credential files.</p>
         </div>
       `;
     } else if (idx === 2) {
-      const snippet = String(museRun.agent_script || "# Meta Muse script generated during Owner Sync / box_sync").split("\n").slice(0, 10).join("\n");
       stage.innerHTML = `
-        <div>
-          <h3 class="walk-stage-title">Pinecone baseline memory + Meta Muse verification</h3>
-          <p class="walk-stage-sub">Verified runs are indexed in Pinecone (<code>multilingual-e5-large</code>) while Meta Muse writes executable <code>python3 -I</code> checks constrained by deterministic <code>ctrl/policy.py</code>.</p>
+        <div class="win-chrome">
+          <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="win-tabs"><span class="win-tab mono">box_append_only.json</span></div>
+          <span class="status-chip status-OK">IMMUTABLE</span>
         </div>
-        <div class="walk-kv-grid">
-          <div class="kv-tile"><span class="k mono">MODEL</span><span class="v mono">${esc(museRun.agent_model || "muse-ember-1.1")} (${esc(museRun.agent_latency_ms || 0)} ms)</span></div>
-          <div class="kv-tile"><span class="k mono">PINECONE RECORD</span><span class="v mono">${esc(shortId(rotRun.pinecone_baseline_id || rotRun.pinecone_incident_id))}</span></div>
+        <div class="win-content">
+          <div class="kv-grid-2">
+            <div class="kv-tile"><span class="k mono">DELETE PROBE</span><span class="v mono">${st.box_append_only_http ? `HTTP ${esc(st.box_append_only_http)} (denied)` : "pending"}</span></div>
+            <div class="kv-tile"><span class="k mono">PROOFS UPLOADED</span><span class="v mono">${esc((st.counts || {}).box_proofs_uploaded ?? "—")} files (.json + .md)</span></div>
+            <div class="kv-tile"><span class="k mono">SOURCE FILE ID</span><span class="v mono">${esc(rotRun.box_source_file_id || "—")}</span></div>
+            <div class="kv-tile"><span class="k mono">PROOF JSON ID</span><span class="v mono">${esc(rotRun.box_proof_json_id || "—")}</span></div>
+          </div>
+          <p class="win-note">Backstop records live runs in <code>data/backstop.db</code> (${esc((st.counts || {}).total_runs ?? 0)} runs) and writes immutable receipts to <code>Backstop/Proofs</code> without touching source files.</p>
         </div>
-        <pre class="code-box">${esc(snippet)}</pre>
       `;
     } else {
+      const snippet = String(museRun.agent_script || "# Verification script generated per archive").split("\n").slice(0, 7).join("\n");
       stage.innerHTML = `
-        <div>
-          <h3 class="walk-stage-title">Immutable proof &amp; checkpoint reboot</h3>
-          <p class="walk-stage-sub">After every restore drill, <code>backstop-drill</code> executes <code>sprite-env checkpoints restore</code> and <code>backstop-ctrl</code> waits until a fresh <code>boot_id</code> responds.</p>
+        <div class="win-chrome">
+          <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="win-tabs"><span class="win-tab mono">checkpoint_reset.log</span></div>
+          <span class="status-chip status-OK">${rst.saw_reboot ? "REBOOTED" : "READY"}</span>
         </div>
-        <div class="walk-kv-grid">
-          <div class="kv-tile"><span class="k mono">CHECKPOINT</span><span class="v mono">${esc(rst.checkpoint_id || d.checkpoint_id || "—")}</span></div>
-          <div class="kv-tile"><span class="k mono">REBOOT VERIFIED</span><span class="v mono pass-text">${rst.saw_reboot ? `true (${rst.restore_wait_ms || 0} ms)` : "pending"}</span></div>
-          <div class="kv-tile"><span class="k mono">BOOT ID BEFORE</span><span class="v mono">${esc(rst.boot_id_before || "—")}</span></div>
-          <div class="kv-tile"><span class="k mono">BOOT ID AFTER</span><span class="v mono">${esc(rst.boot_id_after || "—")}</span></div>
+        <div class="win-content">
+          <div class="kv-grid-2">
+            <div class="kv-tile"><span class="k mono">CHECKPOINT</span><span class="v mono">${esc(rst.checkpoint_id || d.checkpoint_id || "—")}</span></div>
+            <div class="kv-tile"><span class="k mono">RESTORE WAIT</span><span class="v mono pass-text">${rst.restore_wait_ms ? `${esc(rst.restore_wait_ms)} ms` : "—"}</span></div>
+            <div class="kv-tile"><span class="k mono">BOOT ID BEFORE</span><span class="v mono">${esc(rst.boot_id_before || "—")}</span></div>
+            <div class="kv-tile"><span class="k mono">BOOT ID AFTER</span><span class="v mono">${esc(rst.boot_id_after || "—")}</span></div>
+          </div>
+          <pre class="code-box" style="margin:0;">${esc(snippet)}</pre>
         </div>
       `;
     }
+  }
+
+  function renderLandingSchemaWindow() {
+    const healthy = state.runs.find((r) => r.verdict === "VERIFIED") || state.runs[0];
+    const el = $("landing-schema-window");
+    if (!el) return;
+    if (!healthy) {
+      el.innerHTML = `
+        <div class="win-chrome">
+          <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="win-tabs"><span class="win-tab mono">proof_certificate.json</span></div>
+        </div>
+        <div class="win-content"><span class="muted">Loading recorded archive structure…</span></div>
+      `;
+      return;
+    }
+
+    const snap = healthy.snapshot || {};
+    const tables = Object.entries(snap.tables || {});
+    const lines = [
+      `<span class="sc-dim">{</span>`,
+      `  <span class="sc-key">"archive_name"</span>: <span class="sc-val">"${esc(healthy.archive_name)}"</span>,`,
+      `  <span class="sc-key">"verdict"</span>: <span class="sc-ok">"${esc(healthy.verdict)}"</span>,`,
+      `  <span class="sc-key">"file_count"</span>: <span class="sc-val">${esc(snap.file_count ?? 0)}</span>,`,
+      `  <span class="sc-key">"folders"</span>: <span class="sc-val">${esc(JSON.stringify(snap.folders || []))}</span>,`,
+      `  <span class="sc-key">"sqlite_ok"</span>: <span class="sc-ok">${snap.sqlite_ok !== false ? "true" : "false"}</span>,`,
+      `  <span class="sc-key">"tables"</span>: <span class="sc-dim">{</span>`,
+      ...tables.slice(0, 6).map(([k, v], i) => {
+        const comma = i < Math.min(tables.length, 6) - 1 ? "," : "";
+        return `    <span class="sc-key">"${esc(k)}"</span>: <span class="sc-val">${esc(v)}</span>${comma}`;
+      }),
+      `  <span class="sc-dim">},</span>`,
+      `  <span class="sc-key">"sha256"</span>: <span class="sc-val">"${esc((healthy.archive_sha256 || "").slice(0, 24))}…"</span>,`,
+      `  <span class="sc-key">"box_proof_json_id"</span>: <span class="sc-val">"${esc(healthy.box_proof_json_id || "local-proof")}"</span>`,
+      `<span class="sc-dim">}</span>`,
+    ];
+
+    el.innerHTML = `
+      <div class="win-chrome">
+        <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="win-tabs"><span class="win-tab mono">snapshot · ${esc(healthy.backup_series || "archive")}.proof.json</span></div>
+        <span class="status-chip status-OK">VERIFIED</span>
+      </div>
+      <div class="win-content">
+        <ol class="schema-lines mono">
+          ${lines.map((html, i) => `<li><span class="ln">${i + 1}</span><span>${html}</span></li>`).join("")}
+        </ol>
+      </div>
+    `;
   }
 
   function buildDiffRows(diff, snapshot) {
@@ -524,7 +591,7 @@
           .map((a) => `<li class="fail-text mono">${esc(a.code)}: ${esc(a.detail)}</li>`)
           .join("")}</ul>`;
       } else {
-        filesHtml = `<div class="muted">No extracted file list attached to this record. (Live drills and uploads include full extracted manifests; older Box records only store aggregate counts: ${esc((run.snapshot || {}).file_count ?? 0)} files.)</div>`;
+        filesHtml = `<div class="muted">No extracted file list attached to this record. (Live drills and uploads include full extracted manifests; older Box records store aggregate counts: ${esc((run.snapshot || {}).file_count ?? 0)} files.)</div>`;
       }
 
       let sqlHtml = "";
@@ -541,14 +608,14 @@
               )
               .join("");
             return `<div style="margin-bottom:12px;">
-              <div class="mono" style="font-size:12px;margin-bottom:6px;">
+              <div class="mono" style="font-size:11.5px;margin-bottom:6px;">
                 <strong>${esc(sr.path)}</strong> ·
                 <span class="${sr.ok ? "pass-text" : "fail-text"}">PRAGMA integrity_check: ${esc(sr.integrity_check || sr.error || "failed")}</span>
               </div>
               ${
                 tblRows
                   ? `<table class="data-table"><thead><tr><th>Table</th><th class="num">Rows</th><th>Columns</th></tr></thead><tbody>${tblRows}</tbody></table>`
-                  : `<div class="muted mono" style="font-size:11.5px;">${esc(sr.error || "No user tables found.")}</div>`
+                  : `<div class="muted mono" style="font-size:11px;">${esc(sr.error || "No user tables found.")}</div>`
               }
             </div>`;
           })
@@ -580,9 +647,9 @@
           <div class="meta-item"><span class="k">Latency</span><span class="v">${esc(run.agent_latency_ms || 0)} ms</span></div>
           <div class="meta-item"><span class="k">Tokens (total / reasoning)</span><span class="v">${esc(usage.total_tokens ?? "—")} / ${esc(reasoning)}</span></div>
         </div>
-        <span class="mini-label mono">VERIFICATION SCRIPT (EXECUTED WITH python3 -I)</span>
+        <span class="win-label mono">VERIFICATION SCRIPT (EXECUTED WITH python3 -I)</span>
         <pre class="code-box">${esc(run.agent_script || "# Script skipped because archive was blocked or corrupt before execution.")}</pre>
-        <span class="mini-label mono" style="margin-top:14px;">EXECUTION STDOUT (EXIT ${esc(run.agent_exit_code ?? "—")})</span>
+        <span class="win-label mono" style="margin-top:14px;">EXECUTION STDOUT (EXIT ${esc(run.agent_exit_code ?? "—")})</span>
         <pre class="code-box">${esc(run.agent_stdout || run.agent_stderr || "(no output)")}</pre>
         ${isoFooter}
       `;
@@ -945,6 +1012,12 @@
     });
   }
 
+  function openOwnerModal() {
+    $("owner-modal").classList.remove("hidden");
+    $("owner-sync-out").classList.add("hidden");
+    $("owner-pass").focus();
+  }
+
   async function refreshStatus() {
     try {
       const resp = await fetch("/api/status");
@@ -972,6 +1045,7 @@
         }
         renderLandingHeroCard();
         renderWalkthrough();
+        renderLandingSchemaWindow();
         renderLedger();
       }
     } catch (err) {
@@ -982,6 +1056,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     navigate(state.route, { fromPop: true, keepScroll: true });
     renderWalkthrough();
+    renderLandingSchemaWindow();
     renderBaselineBar();
 
     window.addEventListener("popstate", () => {
@@ -995,15 +1070,52 @@
       });
     }
 
+    const goHow = (e) => {
+      e.preventDefault();
+      navigate("landing", { scrollTo: "how-it-works" });
+    };
+    $("nav-how").addEventListener("click", goHow);
+    $("footer-how").addEventListener("click", goHow);
+
+    $("nav-cta").addEventListener("click", () => navigate("desk", { mode: "builtin" }));
     $("hero-open-desk").addEventListener("click", () => navigate("desk", { mode: "builtin" }));
     $("hero-open-upload").addEventListener("click", () => navigate("desk", { mode: "upload" }));
+    $("mod1-desk-btn").addEventListener("click", () => navigate("desk", { mode: "builtin" }));
+    $("mod1-ledger-btn").addEventListener("click", () => navigate("desk", { scrollTo: "ledger" }));
+    $("mod2-upload-btn").addEventListener("click", () => navigate("desk", { mode: "upload" }));
+    $("cta-open-desk").addEventListener("click", () => navigate("desk", { mode: "builtin" }));
+    $("cta-open-upload").addEventListener("click", () => navigate("desk", { mode: "upload" }));
+    $("footer-upload-btn").addEventListener("click", () => navigate("desk", { mode: "upload" }));
+    $("footer-owner-btn").addEventListener("click", openOwnerModal);
+
     $("hero-run-live").addEventListener("click", () => {
       navigate("desk", { mode: "builtin" });
       startFireDrill("silent_rot");
     });
 
+    for (const btn of document.querySelectorAll("[data-quick-drill]")) {
+      btn.addEventListener("click", () => {
+        navigate("desk", { mode: "builtin" });
+        startFireDrill(btn.dataset.quickDrill);
+      });
+    }
+
     for (const item of document.querySelectorAll(".walk-item")) {
-      item.addEventListener("click", () => {
+      item.addEventListener("click", (e) => {
+        const actionEl = e.target.closest("[data-walk-action]");
+        if (actionEl && item.classList.contains("active")) {
+          e.stopPropagation();
+          const act = actionEl.dataset.walkAction;
+          if (act === "drill") {
+            navigate("desk", { mode: "builtin" });
+            startFireDrill("silent_rot");
+          } else if (act === "ledger") {
+            navigate("desk", { scrollTo: "ledger" });
+          } else {
+            navigate("desk", { mode: "builtin" });
+          }
+          return;
+        }
         state.activeWalk = Number(item.dataset.walk);
         renderWalkthrough();
       });
@@ -1017,7 +1129,7 @@
       telBtn.setAttribute("aria-expanded", open ? "true" : "false");
     });
     document.addEventListener("click", (e) => {
-      if (!telPop.contains(e.target) && e.target !== telBtn) {
+      if (!telPop.contains(e.target) && e.target !== telBtn && !telBtn.contains(e.target)) {
         telPop.classList.add("hidden");
         telBtn.setAttribute("aria-expanded", "false");
       }
@@ -1096,11 +1208,7 @@
     wireDropzone("landing-dropzone", "landing-file-input", "landing-browse-btn", true);
     wireDropzone("desk-dropzone", "desk-file-input", "desk-browse-btn", false);
 
-    $("owner-sync-open").addEventListener("click", () => {
-      $("owner-modal").classList.remove("hidden");
-      $("owner-sync-out").classList.add("hidden");
-      $("owner-pass").focus();
-    });
+    $("owner-sync-open").addEventListener("click", openOwnerModal);
     $("owner-sync-close").addEventListener("click", () => $("owner-modal").classList.add("hidden"));
     $("owner-modal").addEventListener("click", (e) => {
       if (e.target === $("owner-modal")) $("owner-modal").classList.add("hidden");
@@ -1148,10 +1256,11 @@
       } else if (key === "h") {
         navigate("landing");
       } else if (key === "d") {
-        navigate("desk");
+        navigate("desk", { mode: "builtin" });
+      } else if (key === "u") {
+        navigate("desk", { mode: "upload" });
       } else if (key === "o") {
-        $("owner-modal").classList.remove("hidden");
-        $("owner-pass").focus();
+        openOwnerModal();
       }
     });
 

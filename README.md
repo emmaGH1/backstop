@@ -81,11 +81,11 @@ Live public SSE Fire Drill verified on `https://backstop-ctrl-b6zs2.sprites.app/
 Zero external Python or frontend runtime dependencies (runs on local Python `3.9.6` and Sprite Python `3.13.17`):
 
 - `ctrl/` (`2601` lines Python): `web.py` (`792` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
-- `ctrl/static/` (`105207` bytes total): `index.html` (`25371 B`), `app.css` (`31113 B`), `app.js` (`48723 B`) · `assets/icon.svg` (`493 B`)
+- `ctrl/static/` (`124917` bytes total): `index.html` (`34280 B`), `app.css` (`36692 B`), `app.js` (`53945 B`) · `assets/icon.svg` (`496 B`)
 - `drill/` (`736` lines Python): `worker.py` (`683` lines), `protocol.py` (`53` lines)
 - `samples/make_samples.py` (`243` lines Python): deterministic fixture generator
 - `scripts/`: `hour0_probe.py` (`475` lines Python), `deploy.sh`
-- `tests/` (`856` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`21/21` tests passing** (`python3 -m unittest discover -s tests -v`)
+- `tests/` (`860` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`21/21` tests passing** (`python3 -m unittest discover -s tests -v`)
 
 ---
 
@@ -132,3 +132,9 @@ python3 -m ctrl.cli list-runs
 - This Fly.io personal org runs **Sprites 1** (gateway URLs at `https://api.sprites.dev/v1/gateway/...`), so `backstop-ctrl` reaches `backstop-drill` over its URL protected by constant-time `X-Backstop-Drill-Key` verification instead of Sprites 2 internal DNS.
 - Public Fire Drills skip Meta Muse codegen and Box uploads to prevent public credit burn and append-only Box clutter; full Meta Muse + Box Proof runs execute via `ctrl.cli sync-box` or passphrase-gated Owner Sync.
 - `python3 -I` script execution relies on the `backstop-drill` microVM boundary, host-enforced `deny *` egress, decoy credential canaries, and checkpoint restore rather than nested Linux user namespaces (`bwrap`).
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE).

@@ -156,10 +156,14 @@ class BackstopSlice3WebTests(unittest.TestCase):
             self.assertEqual(r.status, 200)
             js = r.read().decode("utf-8")
 
-        self.assertIn("#15171C", css)
-        self.assertIn("#E5A93B", css)
-        self.assertIn("IBM Plex Sans", css)
+        self.assertIn("#0E0F12", css)
+        self.assertIn("IBM Plex Serif", css)
+        self.assertIn("IBM Plex Mono", css)
         self.assertIn("tabular-nums", css)
+        self.assertIn("MIT License", html)
+        license_path = Path(__file__).parent.parent / "LICENSE"
+        self.assertTrue(license_path.exists(), "LICENSE file missing at repo root")
+        self.assertIn("MIT License", license_path.read_text(encoding="utf-8"))
         combined = (html + "\n" + css + "\n" + js).lower()
         for word in BANNED_HYPE:
             self.assertNotIn(word, combined, f"Banned hype word found: {word}")
