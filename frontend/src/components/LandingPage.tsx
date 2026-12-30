@@ -15,6 +15,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { AmbientCanvas } from "@/components/AmbientCanvas";
+import { BackstopMark } from "@/components/BackstopMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,15 +40,27 @@ interface LandingPageProps {
   onDropArchive: (file: File) => void;
 }
 
-const CAPABILITIES = [
+function InlineCode({ children }: { children: React.ReactNode }) {
+  return (
+    <code className="rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#E4E4E7]">
+      {children}
+    </code>
+  );
+}
+
+const CAPABILITIES: Array<{
+  icon: typeof ShieldAlert;
+  title: string;
+  desc: React.ReactNode;
+}> = [
   { icon: ShieldAlert, title: "Zip-Slip Guard", desc: "Blocks path traversal, absolute paths, and symlink escapes before extraction." },
   { icon: Archive, title: "Archive Bomb Caps", desc: "Enforces byte and member limits while streaming inside scratch storage." },
-  { icon: Database, title: "Read-Only SQLite", desc: "Runs PRAGMA integrity_check and exact row counts without mutating data." },
-  { icon: Lock, title: "Credential Canaries", desc: "Monitors decoy token files during python3 -I execution for exfiltration." },
+  { icon: Database, title: "Read-Only SQLite", desc: <>Runs <InlineCode>PRAGMA integrity_check</InlineCode> and exact row counts without mutating data.</> },
+  { icon: Lock, title: "Credential Canaries", desc: <>Monitors decoy token files during <InlineCode>python3 -I</InlineCode> execution for exfiltration.</> },
   { icon: GitCompare, title: "Session v1 → v2 Diff", desc: "Pin a healthy upload client-side to catch silent row drops in v2." },
   { icon: HardDrive, title: "Pinecone Baselines", desc: "Indexes only verified snapshots so failed runs never poison future diffs." },
   { icon: ShieldCheck, title: "Deterministic Policy", desc: "Code assigns VERIFIED, SILENT_ROT, CORRUPT, or QUARANTINED verdicts." },
-  { icon: RotateCcw, title: "Checkpoint Wipe", desc: "Restores the drill Sprite after each run and confirms a fresh boot_id." },
+  { icon: RotateCcw, title: "Checkpoint Wipe", desc: <>Restores the drill Sprite after each run and confirms a fresh <InlineCode>boot_id</InlineCode>.</> },
 ];
 
 function verdictDot(verdict: string): "pass" | "warn" | "fail" | "muted" {
@@ -132,14 +145,7 @@ export function LandingPage({
             before you need it.
           </h1>
           <p className="font-mono-tech mx-auto max-w-[600px] text-[13.5px] leading-[1.72] text-[#8F95A3]">
-            <code className="rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#F2F4F8]">
-              tar -tzf
-            </code>{" "}
-            exits{" "}
-            <code className="rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[#F2F4F8]">
-              0
-            </code>{" "}
-            even when half your database is gone. Backstop restores archives inside an isolated microVM, diffs every table against verified baselines, and writes an immutable proof certificate.
+            <InlineCode>tar -tzf</InlineCode> exits <InlineCode>0</InlineCode> even when half your database is gone. Backstop restores archives inside an isolated microVM, diffs every table against verified baselines, and writes an immutable proof certificate.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Button size="lg" onClick={() => onNavigate("console", { mode: "builtin" })}>
@@ -159,10 +165,10 @@ export function LandingPage({
           </div>
         </div>
 
-        {/* Wide app window over subtle animated canvas depth */}
-        <div className="relative mx-auto max-w-[960px] overflow-hidden rounded-[8px] border border-white/[0.15] bg-[#161820] shadow-[0_24px_64px_rgba(0,0,0,0.48)]">
+        {/* Wide app window framed over recessed ambient dot-matrix stage */}
+        <div className="relative mx-auto max-w-[960px] overflow-hidden rounded-[10px] border border-white/[0.08] bg-[#0B0C10] p-4 sm:p-6">
           <AmbientCanvas variant="hero" />
-          <div className="relative z-10">
+          <div className="relative z-10 overflow-hidden rounded-[8px] border border-white/[0.15] bg-[#13151B] shadow-[0_24px_64px_rgba(0,0,0,0.48)]">
             <WindowDots
               title={loading || !rotRun ? "Loading recorded backup run…" : rotRun.archive_name}
               badge={
@@ -271,7 +277,7 @@ export function LandingPage({
             >
               Open Console
               <kbd className="font-mono-tech inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-white/15 bg-white/[0.04] px-1 text-[10px] text-[#8F95A3]">
-                D
+                C
               </kbd>
             </Button>
           </div>
@@ -288,37 +294,41 @@ export function LandingPage({
               },
               {
                 title: "Two-Sprite Privilege Boundary",
-                desc: "The control Sprite holds scoped connector grants. The drill Sprite has zero connectors, zero env keys, and host-enforced deny * egress.",
+                desc: <>The control Sprite holds scoped connector grants. The drill Sprite has zero connectors, zero env keys, and host-enforced <InlineCode>deny *</InlineCode> egress.</>,
                 cta: "Open Console",
                 action: () => onNavigate("console", { mode: "builtin" }),
               },
               {
                 title: "Append-Only Box Proofs",
-                desc: "Backups in Backstop/Inbox are never modified or deleted. Each run writes immutable JSON and Markdown receipts into Backstop/Proofs.",
+                desc: <>Backups in <InlineCode>Backstop/Inbox</InlineCode> are never modified or deleted. Each run writes immutable JSON and Markdown receipts into <InlineCode>Backstop/Proofs</InlineCode>.</>,
                 cta: "View recorded proofs",
                 action: () => onNavigate("console", { scrollTo: "ledger" }),
               },
               {
                 title: "Checkpoint Reboot Reset",
-                desc: "After every run, backstop-drill restores its clean disk checkpoint and waits until a fresh boot_id responds on /health.",
+                desc: <>After every run, <InlineCode>backstop-drill</InlineCode> restores its clean disk checkpoint and waits until a fresh <InlineCode>boot_id</InlineCode> responds on <InlineCode>/health</InlineCode>.</>,
                 cta: "Inspect reboot trace",
                 action: () => onNavigate("console", { mode: "builtin" }),
               },
             ].map((item, idx) => {
               const active = idx === activeWalk;
               return (
-                <button
+                <div
                   key={item.title}
-                  type="button"
-                  onClick={() => setActiveWalk(idx)}
-                  aria-expanded={active}
-                  className={`border-b border-white/[0.08] text-left transition-colors last:border-b-0 cursor-pointer ${
-                    active
-                      ? "flex-1 bg-white/[0.02] px-12 py-8 max-sm:px-4"
-                      : "px-12 py-5 hover:bg-white/[0.02] max-sm:px-4"
+                  className={`border-b border-white/[0.08] transition-colors last:border-b-0 ${
+                    active ? "flex-1 bg-white/[0.02]" : "hover:bg-white/[0.02]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveWalk(idx)}
+                    aria-expanded={active}
+                    className={`flex w-full items-center justify-between gap-3 text-left cursor-pointer ${
+                      active
+                        ? "px-12 pb-3 pt-8 max-sm:px-4"
+                        : "px-12 py-5 max-sm:px-4"
+                    }`}
+                  >
                     <span
                       className={`font-serif-display font-normal leading-[1.3] ${
                         active ? "text-[20px] text-[#F2F4F8]" : "text-[16.5px] text-[#8F95A3]"
@@ -329,34 +339,23 @@ export function LandingPage({
                     {!active && (
                       <Plus className="h-4 w-4 shrink-0 text-[#626775]" strokeWidth={1.5} />
                     )}
-                  </div>
+                  </button>
                   {active && (
-                    <div className="mt-3">
+                    <div className="px-12 pb-8 max-sm:px-4">
                       <p className="font-mono-tech mb-4 text-[12.5px] leading-[1.72] text-[#8F95A3]">
                         {item.desc}
                       </p>
-                      <span
-                        role="link"
-                        tabIndex={0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          item.action();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            item.action();
-                          }
-                        }}
-                        className="font-mono-tech inline-flex items-center gap-1 text-[12.5px] text-[#6C9EFF] hover:underline"
+                      <button
+                        type="button"
+                        onClick={item.action}
+                        className="font-mono-tech inline-flex items-center gap-1 text-[12.5px] text-[#6C9EFF] hover:underline cursor-pointer"
                       >
                         {item.cta}
                         <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      </span>
+                      </button>
                     </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -383,7 +382,7 @@ export function LandingPage({
             },
             {
               title: "Drill Sprite",
-              desc: "Unpacks archives safely, inspects SQLite read-only, runs python3 -I under decoy canaries, and wipes back to checkpoint after each job.",
+              desc: <>Unpacks archives safely, inspects SQLite read-only, runs <InlineCode>python3 -I</InlineCode> under decoy canaries, and wipes back to checkpoint after each job.</>,
             },
             {
               title: "Proof Ledger",
@@ -421,7 +420,7 @@ export function LandingPage({
               Inspect your own archive
             </h2>
             <p className="font-mono-tech text-[13px] leading-[1.7] text-[#8F95A3]">
-              Drop any .zip, .tar.gz, or .tar up to 5 MiB. Public uploads stay isolated to backstop-drill with zero Box writes or database clutter.
+              Drop any <InlineCode>.zip</InlineCode>, <InlineCode>.tar.gz</InlineCode>, or <InlineCode>.tar</InlineCode> up to 5 MiB. Public uploads stay isolated to <InlineCode>backstop-drill</InlineCode> with zero Box writes or database clutter.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -545,7 +544,7 @@ export function LandingPage({
             return (
               <div
                 key={cap.title}
-                className={`border-b border-white/[0.08] px-8 py-8 max-sm:px-4 ${
+                className={`border-b border-white/[0.08] px-8 py-8 max-sm:px-4 lg:[&:nth-child(4n+1)]:pl-12 lg:[&:nth-child(4n)]:pr-12 ${
                   !isLastColDesktop ? "lg:border-r" : ""
                 } ${isBottomRow ? "lg:border-b-0" : ""}`}
               >
@@ -628,9 +627,11 @@ export function LandingPage({
             ].map((stat, i) => (
               <div
                 key={stat.label}
-                className={`border-b border-white/[0.08] px-12 py-7 max-sm:px-4 md:border-b-0 ${
-                  i < 3 ? "md:border-r" : ""
-                } ${i % 2 === 0 ? "max-md:border-r" : ""}`}
+                className={`px-12 py-7 max-sm:px-4 md:border-b-0 ${
+                  i < 2 ? "max-md:border-b max-md:border-white/[0.08]" : ""
+                } ${i < 3 ? "md:border-r md:border-white/[0.08]" : ""} ${
+                  i % 2 === 0 ? "max-md:border-r max-md:border-white/[0.08]" : ""
+                }`}
               >
                 <div className="font-mono-tech mb-2 text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
                   {stat.label}
@@ -650,54 +651,64 @@ export function LandingPage({
           </div>
 
           <div className="px-12 py-6 max-sm:px-4">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Time (UTC)</TableHead>
-                  <TableHead>Archive</TableHead>
-                  <TableHead>Verdict</TableHead>
-                  <TableHead className="text-right">Box Proof ID</TableHead>
-                  <TableHead className="text-right">Checkpoint</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading
-                  ? Array.from({ length: 4 }).map((_, i) => (
-                      <TableRow key={i} className="hover:bg-transparent">
-                        <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                        <TableCell><Skeleton className="h-4 w-44" /></TableCell>
-                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                        <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-28" /></TableCell>
-                        <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
-                      </TableRow>
-                    ))
-                  : runs.slice(0, 5).map((r) => (
-                      <TableRow
-                        key={r.run_id}
-                        onClick={() => onOpenRun(r.run_id)}
-                        className="cursor-pointer font-mono-tech text-[12px]"
-                      >
-                        <TableCell className="text-[#71717A] whitespace-nowrap">
-                          {formatTime(r.checked_at_utc)}
-                        </TableCell>
-                        <TableCell className="text-[#F2F4F8] whitespace-nowrap">
-                          {r.archive_name}
-                        </TableCell>
-                        <TableCell>
-                          <Badge dotColor={verdictDot(r.verdict)}>{r.verdict}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right text-[#A1A1AA]">
-                          {r.box_proof_json_id || "—"}
-                        </TableCell>
-                        <TableCell className="text-right text-[#A1A1AA] whitespace-nowrap">
-                          {r.drill_reset?.checkpoint_id
-                            ? `${r.drill_reset.checkpoint_id} · ${r.drill_reset.restore_wait_ms ?? 0}ms`
-                            : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-              </TableBody>
-            </Table>
+            <div className="overflow-hidden rounded-[6px] border border-white/[0.08] bg-[#121419]/90">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Time (UTC)</TableHead>
+                    <TableHead>Archive</TableHead>
+                    <TableHead>Verdict</TableHead>
+                    <TableHead className="text-right">Box Proof ID</TableHead>
+                    <TableHead className="text-right">Checkpoint</TableHead>
+                    <TableHead className="w-8" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading
+                    ? Array.from({ length: 4 }).map((_, i) => (
+                        <TableRow key={i} className="hover:bg-transparent">
+                          <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                          <TableCell><Skeleton className="h-4 w-44" /></TableCell>
+                          <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                          <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-28" /></TableCell>
+                          <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                          <TableCell />
+                        </TableRow>
+                      ))
+                    : runs.slice(0, 5).map((r) => (
+                        <TableRow
+                          key={r.run_id}
+                          onClick={() => onOpenRun(r.run_id)}
+                          className="group cursor-pointer font-mono-tech text-[12px]"
+                        >
+                          <TableCell className="text-[#71717A] whitespace-nowrap">
+                            {formatTime(r.checked_at_utc)}
+                          </TableCell>
+                          <TableCell className="text-[#F2F4F8] whitespace-nowrap">
+                            {r.archive_name}
+                          </TableCell>
+                          <TableCell>
+                            <Badge dotColor={verdictDot(r.verdict)}>{r.verdict}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right text-[#A1A1AA]">
+                            {r.box_proof_json_id || "—"}
+                          </TableCell>
+                          <TableCell className="text-right text-[#A1A1AA] whitespace-nowrap">
+                            {r.drill_reset?.checkpoint_id
+                              ? `${r.drill_reset.checkpoint_id} · ${r.drill_reset.restore_wait_ms ?? 0}ms`
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="pr-3 text-right">
+                            <ChevronRight
+                              className="ml-auto h-3.5 w-3.5 text-[#52525B] transition-all group-hover:translate-x-0.5 group-hover:text-[#F2F4F8]"
+                              strokeWidth={1.5}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                </TableBody>
+              </Table>
+            </div>
           </div>
         </div>
       </section>
@@ -706,8 +717,8 @@ export function LandingPage({
 
       {/* ==================== BAND 5: CENTERED ENDING CTA ==================== */}
       <section className="cta-grid-bg bg-[#0E0F12] px-12 py-24 text-center max-sm:px-4 max-sm:py-16">
-        <div className="mb-6 inline-flex rounded-[8px] shadow-[0_14px_36px_rgba(0,0,0,0.45)]">
-          <img src="/favicon.ico" alt="" width={56} height={56} className="rounded-[8px]" />
+        <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-[10px] border border-white/[0.12] bg-[#161820] text-[#F2F4F8] shadow-[0_14px_36px_rgba(0,0,0,0.45)]">
+          <BackstopMark size={30} />
         </div>
         <h2 className="font-serif-display mb-3 text-[clamp(28px,3.2vw,38px)] font-normal tracking-[-0.015em] text-[#F2F4F8]">
           Start verifying your backups
@@ -882,7 +893,7 @@ function WalkthroughWindow({
             </div>
           </div>
           <p className="font-mono-tech text-[11.5px] text-[#8F95A3]">
-            Archive unpacking and python3 -I checks run strictly inside backstop-drill under decoy credential canaries.
+            Archive unpacking and <InlineCode>python3 -I</InlineCode> checks run strictly inside <InlineCode>backstop-drill</InlineCode> under decoy credential canaries.
           </p>
         </div>
       </>
@@ -982,29 +993,38 @@ function SchemaWindow({ loading, run }: { loading: boolean; run: RunRecord | nul
         title={`snapshot · ${run.backup_series || "archive"}.proof.json`}
         badge={<Badge dotColor="pass">{run.verdict}</Badge>}
       />
-      <div className="p-5 font-mono-tech text-[12px] leading-[1.78]">
-        {rows.map((line, i) => (
-          <div key={i} className="flex gap-4 whitespace-pre-wrap break-all">
-            <span className="w-5 shrink-0 select-none text-right text-[#52525B]">
-              {i + 1}
-            </span>
-            <span>
-              {line.key && <span className="text-[#6C9EFF]">"{line.key.trimStart()}"</span>}
-              {line.key && <span className="text-[#626775]">: </span>}
-              <span
-                className={
-                  line.ok
-                    ? "text-[#3ECF8E]"
-                    : line.dim
-                    ? "text-[#71717A]"
-                    : "text-[#E4E4E7]"
-                }
-              >
-                {line.val}
+      <div className="overflow-x-auto p-5 font-mono-tech text-[12px] leading-[1.78]">
+        {rows.map((line, i) => {
+          const indent = line.key?.match(/^(\s*)/)?.[1] ?? "";
+          const label = line.key?.trimStart() ?? "";
+          return (
+            <div key={i} className="flex gap-4 whitespace-pre">
+              <span className="w-5 shrink-0 select-none text-right text-[#52525B]">
+                {i + 1}
               </span>
-            </span>
-          </div>
-        ))}
+              <span>
+                {line.key && (
+                  <>
+                    <span>{indent}</span>
+                    <span className="text-[#6C9EFF]">"{label}"</span>
+                    <span className="text-[#626775]">: </span>
+                  </>
+                )}
+                <span
+                  className={
+                    line.ok
+                      ? "text-[#3ECF8E]"
+                      : line.dim
+                      ? "text-[#71717A]"
+                      : "text-[#E4E4E7]"
+                  }
+                >
+                  {line.val}
+                </span>
+              </span>
+            </div>
+          );
+        })}
       </div>
     </>
   );

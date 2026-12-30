@@ -14,6 +14,7 @@ import {
   MinusCircle,
   Pin,
   Play,
+  Search,
   ShieldCheck,
   UploadCloud,
   X,
@@ -74,10 +75,12 @@ interface ConsolePageProps {
   onSelectRun: (run: RunRecord) => void;
   liveSteps: Record<string, StepEvent>;
   liveLabel: string | null;
+  liveStartedAt: number | null;
   running: boolean;
   queueMessage: string | null;
   errorMessage: string | null;
   onRunBuiltin: (scenario?: string) => void;
+  onCancelDrill: () => void;
   pendingFile: File | null;
   onSelectFile: (file: File | null) => void;
   onRunUpload: () => void;
@@ -119,10 +122,12 @@ export function ConsolePage(props: ConsolePageProps) {
     onSelectRun,
     liveSteps,
     liveLabel,
+    liveStartedAt,
     running,
     queueMessage,
     errorMessage,
     onRunBuiltin,
+    onCancelDrill,
     pendingFile,
     onSelectFile,
     onRunUpload,
@@ -139,11 +144,28 @@ export function ConsolePage(props: ConsolePageProps) {
   const [dragOver, setDragOver] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (running) setPinnedStepKey(null);
   }, [running]);
+
+  useEffect(() => {
+    setContrastHealthy(false);
+  }, [selectedScenario, running]);
+
+  useEffect(() => {
+    if (!running || !liveStartedAt) {
+      setElapsedMs(0);
+      return;
+    }
+    setElapsedMs(Math.max(0, Date.now() - liveStartedAt));
+    const id = window.setInterval(() => {
+      setElapsedMs(Math.max(0, Date.now() - liveStartedAt));
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [running, liveStartedAt]);
 
   const currentScenarioObj =
     SCENARIOS.find((s) => s.key === selectedScenario) ?? SCENARIOS[0];
@@ -151,6 +173,15 @@ export function ConsolePage(props: ConsolePageProps) {
   const stepsByKey: Record<string, StepEvent> = running
     ? liveSteps
     : Object.fromEntries((activeRun?.steps ?? []).map((s) => [s.step, s]));
+
+  const terminalStepStatuses = new Set(["ok", "warn", "fail", "blocked", "skipped", "info"]);
+  const completedCount = STEP_META.filter((m) =>
+    terminalStepStatuses.has(stepsByKey[m.key]?.status ?? "")
+  ).length;
+  const inferredActiveKey =
+    running && !queueMessage
+      ? STEP_META.find((m) => !terminalStepStatuses.has(stepsByKey[m.key]?.status ?? ""))?.key ?? null
+      : null;
 
   const latestCompletedStep = [...STEP_META]
     .reverse()
@@ -228,11 +259,25 @@ export function ConsolePage(props: ConsolePageProps) {
     activeRun?.verdict === "VERIFIED" &&
     Boolean(activeRun?.snapshot);
 
+  const isCurrentlyPinned = Boolean(
+    pinnedBaseline &&
+      activeRun &&
+      pinnedBaseline.archive_name === activeRun.archive_name &&
+      pinnedBaseline.total_rows === (activeRun.snapshot?.total_rows ?? 0)
+  );
+
+  const canCompareW1W2 =
+    selectedScenario === "silent_rot" || selectedScenario === "healthy";
+
+  const activeRunningLabel = inspectedStep
+    ? `[${inspectedStep.step}] ${inspectedStep.detail}`
+    : queueMessage || "Streaming live restore from backstop-drill…";
+
   return (
     <div className="font-ui bg-[#09090B]">
       {/* ==================== CONSOLE HEADER & TOOLBAR ==================== */}
-      <section className="border-b border-[#27272A] bg-[#0E0F12] px-12 py-10 max-sm:px-4 max-sm:py-7">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <section className="border-b border-[#27272A] bg-[#0E0F12] px-12 py-6 max-sm:px-4 max-sm:py-5">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-ui text-[24px] font-semibold tracking-[-0.025em] text-[#F2F4F8]">
               Console
@@ -269,7 +314,7 @@ export function ConsolePage(props: ConsolePageProps) {
         </div>
 
         {mode === "builtin" ? (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Backup scenario">
               {SCENARIOS.map((sc) => {
                 const selected = sc.key === selectedScenario;
@@ -280,7 +325,7 @@ export function ConsolePage(props: ConsolePageProps) {
                     role="radio"
                     aria-checked={selected}
                     onClick={() => onScenarioChange(sc.key)}
-                    className={`font-mono-tech inline-flex items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] transition-colors cursor-pointer ${
+                    className={`font-mono-tech inline-flex items-center gap-2 rounded-[6px] border px-3 py-1.5 text-[12px] transition-colors cursor-pointer ${
                       selected
                         ? "border-white/35 bg-[#18181B] text-[#F2F4F8]"
                         : "border-[#27272A] bg-[#111113] text-[#A1A1AA] hover:border-white/20 hover:text-[#F2F4F8]"
@@ -302,24 +347,26 @@ export function ConsolePage(props: ConsolePageProps) {
               })}
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild>
                 <a href={`/api/samples/${currentScenarioObj.sample}`}>
                   <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  Download Sample
+                  Sample
                 </a>
               </Button>
-              <Button variant="outline" size="sm" onClick={handleContrastToggle}>
-                <GitCompare className="h-3.5 w-3.5" strokeWidth={1.5} />
-                {contrastHealthy ? "Show w2 (Silent Rot)" : "Compare w1 / w2"}
-              </Button>
+              {canCompareW1W2 && (
+                <Button variant="outline" size="sm" onClick={handleContrastToggle}>
+                  <GitCompare className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  {contrastHealthy ? "Show w2" : "Compare w1 / w2"}
+                </Button>
+              )}
               <Button size="sm" disabled={running} onClick={() => onRunBuiltin()}>
                 {running ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
                 )}
-                {running ? "Running on Sprite…" : "Run Restore Drill"}
+                {running ? "Running…" : "Run Restore Drill"}
               </Button>
             </div>
           </div>
@@ -469,8 +516,16 @@ export function ConsolePage(props: ConsolePageProps) {
       </section>
 
       {/* ==================== 6-STEP EXECUTION PIPELINE ==================== */}
-      <section className="border-b border-[#27272A] px-12 py-6 max-sm:px-4">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+      <section className="relative border-b border-[#27272A] px-12 py-4 max-sm:px-4">
+        {running && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/[0.06]">
+            <div
+              className="h-full bg-[#D4A75A] transition-[width] duration-300"
+              style={{ width: `${Math.max(8, (completedCount / STEP_META.length) * 100)}%` }}
+            />
+          </div>
+        )}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <Badge variant="outline">
               {running
@@ -485,22 +540,41 @@ export function ConsolePage(props: ConsolePageProps) {
               {running ? liveLabel : activeRun?.archive_name || "—"}
             </span>
           </div>
-          <span className="font-mono-tech text-[11.5px] text-[#71717A]">
-            {totalMs > 0 ? `total ${totalMs} ms` : ""}
-          </span>
+          <div className="flex items-center gap-2.5">
+            {running ? (
+              <>
+                <span className="font-mono-tech tabular-nums text-[11.5px] text-[#A1A1AA]">
+                  {(elapsedMs / 1000).toFixed(1)}s · {completedCount}/{STEP_META.length}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onCancelDrill}
+                  className="h-7 px-2 text-[11.5px] text-[#A1A1AA] hover:text-[#F2F4F8]"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <span className="font-mono-tech text-[11.5px] text-[#71717A]">
+                {totalMs > 0 ? `total ${totalMs} ms` : ""}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {STEP_META.map((meta) => {
             const evt = stepsByKey[meta.key];
-            const st = evt?.status ?? (running && meta.key === "ingest" ? "running" : "idle");
+            const st = evt?.status ?? (inferredActiveKey === meta.key ? "running" : "idle");
             const selected = pinnedStepKey === meta.key;
             return (
               <button
                 key={meta.key}
                 type="button"
                 onClick={() => setPinnedStepKey(pinnedStepKey === meta.key ? null : meta.key)}
-                className={`flex flex-col gap-1.5 rounded-[6px] border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                className={`flex flex-col gap-1 rounded-[6px] border px-3 py-2 text-left transition-colors cursor-pointer ${
                   selected
                     ? "border-white/35 bg-[#18181B]"
                     : "border-[#27272A] bg-[#111113] hover:border-white/20"
@@ -521,7 +595,10 @@ export function ConsolePage(props: ConsolePageProps) {
           })}
         </div>
 
-        <div className="font-mono-tech mt-3 flex items-center justify-between gap-3 rounded-[4px] border border-[#27272A] bg-[#111113] px-3.5 py-2 text-[11.5px] text-[#A1A1AA]">
+        <div
+          aria-live="polite"
+          className="font-mono-tech mt-2.5 flex items-center justify-between gap-3 rounded-[4px] border border-[#27272A] bg-[#111113] px-3.5 py-2 text-[11.5px] text-[#A1A1AA]"
+        >
           <span className="truncate">
             {inspectedStep
               ? `[${inspectedStep.step}] ${inspectedStep.detail}`
@@ -542,7 +619,7 @@ export function ConsolePage(props: ConsolePageProps) {
       </section>
 
       {/* ==================== UNIFIED VERDICT & 4-TAB INSPECTOR ==================== */}
-      <section className="border-b border-[#27272A] px-12 py-8 max-sm:px-4">
+      <section id="console-inspector" className="border-b border-[#27272A] px-12 py-6 max-sm:px-4">
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#27272A] bg-[#141417] px-6 py-4 max-sm:px-4">
             <div className="flex min-w-0 items-center gap-3.5">
@@ -559,13 +636,17 @@ export function ConsolePage(props: ConsolePageProps) {
                 </div>
                 {loading && !running ? (
                   <Skeleton className="mt-1 h-3.5 w-48" />
+                ) : running ? (
+                  <div className="font-mono-tech text-[11px] text-[#71717A]">
+                    streaming live restore from backstop-drill…
+                  </div>
                 ) : (
                   <div className="font-mono-tech flex items-center gap-1.5 text-[11px] text-[#71717A]">
                     <span className="truncate">
                       sha256: {(activeRun?.archive_sha256 || "").slice(0, 20) || "—"} ·{" "}
                       {formatBytes(activeRun?.archive_bytes)}
                     </span>
-                    {!running && activeRun?.archive_sha256 && (
+                    {activeRun?.archive_sha256 && (
                       <button
                         type="button"
                         aria-label="Copy SHA-256"
@@ -589,21 +670,32 @@ export function ConsolePage(props: ConsolePageProps) {
                 tar -tzf:{" "}
                 <span
                   className={
-                    activeRun?.verdict === "VERIFIED"
+                    running
+                      ? "text-[#A1A1AA]"
+                      : activeRun?.verdict === "VERIFIED"
                       ? "text-[#3ECF8E]"
-                      : activeRun && !running
+                      : activeRun
                       ? "text-[#F87171]"
                       : "text-[#A1A1AA]"
                   }
                 >
-                  {tarLabel}
+                  {running ? "pending" : tarLabel}
                 </span>
               </span>
 
               {canPin && activeRun && (
                 <Button variant="secondary" size="sm" onClick={() => onPinBaseline(activeRun)}>
-                  <Pin className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  Pin Baseline
+                  {isCurrentlyPinned ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#3ECF8E]" strokeWidth={1.75} />
+                      Pinned as v1
+                    </>
+                  ) : (
+                    <>
+                      <Pin className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      Pin Baseline
+                    </>
+                  )}
                 </Button>
               )}
 
@@ -640,14 +732,19 @@ export function ConsolePage(props: ConsolePageProps) {
               </div>
 
               <div className="p-6 max-sm:p-4">
-                {loading || (running && !activeRun) ? (
-                  <InspectorSkeleton />
+                {loading || running ? (
+                  <InspectorSkeleton runningLabel={running ? activeRunningLabel : undefined} />
                 ) : !activeRun ? (
                   <p className="text-[13px] text-[#71717A]">No run selected.</p>
                 ) : (
                   <>
                     <TabsContent value="diff">
-                      <DiffTab run={activeRun} />
+                      <DiffTab
+                        run={activeRun}
+                        canPin={canPin}
+                        isCurrentlyPinned={isCurrentlyPinned}
+                        onPinBaseline={onPinBaseline}
+                      />
                     </TabsContent>
                     <TabsContent value="files">
                       <FilesTab run={activeRun} />
@@ -656,7 +753,12 @@ export function ConsolePage(props: ConsolePageProps) {
                       <AgentTab run={activeRun} onCopy={copyText} copiedKey={copiedKey} />
                     </TabsContent>
                     <TabsContent value="proof">
-                      <ProofTab run={activeRun} status={status} />
+                      <ProofTab
+                        run={activeRun}
+                        status={status}
+                        onCopy={copyText}
+                        copiedKey={copiedKey}
+                      />
                     </TabsContent>
                   </>
                 )}
@@ -721,7 +823,10 @@ export function ConsolePage(props: ConsolePageProps) {
                     return (
                       <TableRow
                         key={r.run_id}
-                        onClick={() => onSelectRun(r)}
+                        onClick={() => {
+                          setContrastHealthy(false);
+                          onSelectRun(r);
+                        }}
                         className={`cursor-pointer ${
                           viewing
                             ? "border-l-2 border-l-[#F2F4F8] bg-white/[0.04]"
@@ -771,9 +876,15 @@ export function ConsolePage(props: ConsolePageProps) {
   );
 }
 
-function InspectorSkeleton() {
+function InspectorSkeleton({ runningLabel }: { runningLabel?: string }) {
   return (
     <div className="space-y-5">
+      {runningLabel && (
+        <div className="font-mono-tech flex items-center gap-2 rounded-[4px] border border-[#27272A] bg-[#09090B] px-3 py-2 text-[11.5px] text-[#A1A1AA]">
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#D4A75A]" strokeWidth={1.75} />
+          <span className="truncate">{runningLabel}</span>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-14 w-full" />
@@ -808,25 +919,51 @@ function IsoFooter({ run }: { run: RunRecord }) {
   );
 }
 
-function MetaItem({ label, value }: { label: string; value: string }) {
+function MetaItem({
+  label,
+  value,
+  dotColor,
+  title,
+}: {
+  label: string;
+  value: string;
+  dotColor?: "warn";
+  title?: string;
+}) {
   return (
-    <div className="rounded-[4px] bg-[#09090B] px-3 py-2.5">
+    <div className="rounded-[4px] bg-[#09090B] px-3 py-2.5" title={title}>
       <div className="font-mono-tech mb-1 text-[10px] uppercase tracking-[0.07em] text-[#71717A]">
         {label}
       </div>
-      <div className="font-mono-tech break-all text-[12px] text-[#E4E4E7]">{value}</div>
+      <div className="font-mono-tech flex items-center gap-1.5 break-all text-[12px] text-[#E4E4E7]">
+        {dotColor === "warn" && (
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D4A75A]" aria-hidden="true" />
+        )}
+        <span>{value}</span>
+      </div>
     </div>
   );
 }
 
-function DiffTab({ run }: { run: RunRecord }) {
+function DiffTab({
+  run,
+  canPin,
+  isCurrentlyPinned,
+  onPinBaseline,
+}: {
+  run: RunRecord;
+  canPin: boolean;
+  isCurrentlyPinned: boolean;
+  onPinBaseline: (run: RunRecord) => void;
+}) {
   const diff = run.structural_diff;
+  const isFallback = run.baseline_source === "local_db_fallback";
   const bLabel =
     run.baseline_source === "pinecone"
       ? shortId(run.pinecone_baseline_id)
       : run.baseline_source === "session_baseline"
       ? "pinned session v1"
-      : run.baseline_source === "local_db_fallback"
+      : isFallback
       ? "local-db fallback"
       : "none (first version)";
 
@@ -869,10 +1006,27 @@ function DiffTab({ run }: { run: RunRecord }) {
 
   return (
     <div>
+      {canPin && !isCurrentlyPinned && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#27272A] bg-[#09090B] px-3.5 py-2.5">
+          <span className="font-ui text-[12.5px] text-[#A1A1AA]">
+            Pin this v1 snapshot as your Session Baseline, then upload a modified v2 archive to test silent rot detection.
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => onPinBaseline(run)}>
+            <Pin className="h-3.5 w-3.5" strokeWidth={1.5} />
+            Pin as v1 Baseline
+          </Button>
+        </div>
+      )}
+
       <div className="mb-5 grid grid-cols-2 gap-2.5 md:grid-cols-4">
         <MetaItem label="Mode" value={run.mode || "—"} />
         <MetaItem label="Backup Series" value={run.backup_series || "—"} />
-        <MetaItem label="Baseline Source" value={bLabel} />
+        <MetaItem
+          label="Baseline Source"
+          value={bLabel}
+          dotColor={isFallback ? "warn" : undefined}
+          title={isFallback ? "Pinecone unavailable; fell back to local SQLite baseline" : undefined}
+        />
         <MetaItem label="Baseline Updated" value={run.baseline_updated ? "true (Pinecone)" : "false"} />
       </div>
 
@@ -921,6 +1075,17 @@ function FilesTab({ run }: { run: RunRecord }) {
   const files = run.unpacked_files ?? [];
   const alarms = run.security_alarms ?? [];
   const sqlReports = run.sqlite_reports ?? [];
+  const [filterQuery, setFilterQuery] = useState("");
+
+  useEffect(() => {
+    setFilterQuery("");
+  }, [run.archive_sha256]);
+
+  const showFilter = files.length > 8;
+  const trimmed = filterQuery.trim().toLowerCase();
+  const visibleFiles = trimmed
+    ? files.filter((f) => f.path.toLowerCase().includes(trimmed))
+    : files;
 
   return (
     <div>
@@ -928,8 +1093,28 @@ function FilesTab({ run }: { run: RunRecord }) {
         <div>
           <div className="font-mono-tech mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-[0.07em] text-[#71717A]">
             <span>Unpacked Files</span>
-            <span>{files.length || run.snapshot?.file_count || 0}</span>
+            <span>
+              {showFilter && trimmed
+                ? `${visibleFiles.length} / ${files.length}`
+                : files.length || run.snapshot?.file_count || 0}
+            </span>
           </div>
+          {showFilter && (
+            <div className="relative mb-2.5">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]"
+                strokeWidth={1.5}
+              />
+              <input
+                type="text"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder="Filter paths…"
+                aria-label="Filter unpacked file paths"
+                className="font-mono-tech h-8 w-full rounded-[4px] border border-[#27272A] bg-[#09090B] pl-8 pr-3 text-[12px] text-[#E4E4E7] placeholder:text-[#52525B] focus:border-white/30 focus:outline-none"
+              />
+            </div>
+          )}
           {files.length > 0 ? (
             <div className="max-h-80 overflow-auto rounded-[6px] bg-[#09090B]">
               <Table>
@@ -941,7 +1126,7 @@ function FilesTab({ run }: { run: RunRecord }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody className="font-mono-tech text-[11.5px]">
-                  {files.map((f) => (
+                  {visibleFiles.map((f) => (
                     <TableRow key={f.path} className="hover:bg-transparent">
                       <TableCell className="text-[#E4E4E7]">{f.path}</TableCell>
                       <TableCell className="whitespace-nowrap text-right text-[#A1A1AA]">
@@ -952,6 +1137,13 @@ function FilesTab({ run }: { run: RunRecord }) {
                       </TableCell>
                     </TableRow>
                   ))}
+                  {visibleFiles.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={3} className="py-6 text-center text-[#71717A]">
+                        No paths match “{filterQuery}”.
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </div>
@@ -1068,9 +1260,16 @@ function AgentTab({
           {copiedKey === "script" ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="font-mono-tech max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-[6px] bg-[#09090B] p-4 text-[11.5px] leading-relaxed text-[#E4E4E7]">
-        {script}
-      </pre>
+      <div className="font-mono-tech max-h-72 overflow-auto rounded-[6px] bg-[#09090B] p-4 text-[11.5px] leading-relaxed text-[#E4E4E7]">
+        {script.split("\n").map((line, i) => (
+          <div key={i} className="flex gap-4 whitespace-pre">
+            <span className="w-6 shrink-0 select-none text-right text-[#52525B]">
+              {i + 1}
+            </span>
+            <span>{line || " "}</span>
+          </div>
+        ))}
+      </div>
 
       <div className="font-mono-tech mb-2 mt-5 text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
         Execution Stdout (exit {run.agent_exit_code ?? "—"})
@@ -1084,10 +1283,21 @@ function AgentTab({
   );
 }
 
-function ProofTab({ run, status }: { run: RunRecord; status: StatusPayload | null }) {
+function ProofTab({
+  run,
+  status,
+  onCopy,
+  copiedKey,
+}: {
+  run: RunRecord;
+  status: StatusPayload | null;
+  onCopy: (key: string, text: string) => void;
+  copiedKey: string | null;
+}) {
   const probeLabel = status?.box_append_only_http
     ? `DELETE → HTTP ${status.box_append_only_http} (${status.box_append_only_enforced ? "denied" : "allowed"})`
     : "unprobed";
+  const proofJson = JSON.stringify(run.proof_certificate ?? {}, null, 2);
 
   return (
     <div>
@@ -1140,11 +1350,25 @@ function ProofTab({ run, status }: { run: RunRecord; status: StatusPayload | nul
         </div>
 
         <div>
-          <div className="font-mono-tech mb-2.5 text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
-            Proof Certificate JSON (v1.0)
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
+              Proof Certificate JSON (v1.0)
+            </span>
+            <button
+              type="button"
+              onClick={() => onCopy("proof_json", proofJson)}
+              className="inline-flex items-center gap-1 text-[11.5px] text-[#A1A1AA] hover:text-[#F2F4F8] cursor-pointer"
+            >
+              {copiedKey === "proof_json" ? (
+                <Check className="h-3.5 w-3.5 text-[#3ECF8E]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              {copiedKey === "proof_json" ? "Copied" : "Copy"}
+            </button>
           </div>
           <pre className="font-mono-tech max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-[6px] bg-[#09090B] p-4 text-[11px] leading-relaxed text-[#A1A1AA]">
-            {JSON.stringify(run.proof_certificate ?? {}, null, 2)}
+            {proofJson}
           </pre>
         </div>
       </div>

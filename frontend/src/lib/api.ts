@@ -166,10 +166,15 @@ export async function streamUploadDrill(
         else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
       }
       if (!dataLine) continue;
-      const parsed = JSON.parse(dataLine);
+      let parsed: Record<string, any>;
+      try {
+        parsed = JSON.parse(dataLine);
+      } catch {
+        continue;
+      }
       if (ev === "queued") cb.onQueued(parsed.message || "Waiting for drill wipe…");
-      else if (ev === "step") cb.onStep(parsed);
-      else if (ev === "result") cb.onResult(parsed);
+      else if (ev === "step") cb.onStep(parsed as StepEvent);
+      else if (ev === "result") cb.onResult(parsed as RunRecord);
       else if (ev === "error") cb.onError(parsed.error || "Upload restore failed.");
     }
   }

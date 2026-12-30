@@ -161,7 +161,7 @@ export function Footer({ status, onNavigate, onQuickDrill, onOpenOwnerSync }: Fo
           </ul>
         </div>
 
-        <div className="px-8 py-12 max-sm:px-4">
+        <div className="px-8 py-12 max-sm:px-4 md:pl-8 md:pr-12">
           <div className="font-serif-display mb-4 text-[15px] text-[#F2F4F8]">Resources</div>
           <ul className="space-y-2.5 font-mono-tech text-[12px] text-[#8F95A3]">
             <li>

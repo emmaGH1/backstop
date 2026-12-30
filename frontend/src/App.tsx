@@ -9,6 +9,14 @@ import type { RunRecord, SessionBaseline, StatusPayload, StepEvent } from "@/typ
 
 type Route = "landing" | "console";
 
+const SCENARIO_FILENAMES: Record<string, string> = {
+  silent_rot: "life-ledger-w2-silent-rot.tar.gz",
+  healthy: "life-ledger-w1.tar.gz",
+  corrupt: "notes-vault-corrupt.zip",
+  zipslip: "plugin-backup-zipslip.tar.gz",
+  canary: "life-ledger-w1.tar.gz (canary trap)",
+};
+
 function readInitialRoute(): Route {
   const p = window.location.pathname;
   return p === "/console" || p === "/desk" ? "console" : "landing";
@@ -28,6 +36,7 @@ export function App() {
 
   const [running, setRunning] = useState(false);
   const [liveLabel, setLiveLabel] = useState<string | null>(null);
+  const [liveStartedAt, setLiveStartedAt] = useState<number | null>(null);
   const [liveSteps, setLiveSteps] = useState<Record<string, StepEvent>>({});
   const [queueMessage, setQueueMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -81,6 +90,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (window.location.pathname === "/desk") {
+      window.history.replaceState(null, "", "/console");
+    }
     void loadAll();
     const onPop = () => setRoute(readInitialRoute());
     window.addEventListener("popstate", onPop);
@@ -89,6 +101,20 @@ export function App() {
       cancelStreams();
     };
   }, [loadAll, cancelStreams]);
+
+  useEffect(() => {
+    document.title =
+      route === "console"
+        ? "Console — Backstop"
+        : "Backstop — Verify Every Backup Before You Need It";
+  }, [route]);
+
+  const handleCancelDrill = useCallback(() => {
+    cancelStreams();
+    setQueueMessage(null);
+    setRunning(false);
+    setLiveStartedAt(null);
+  }, [cancelStreams]);
 
   const navigate = useCallback(
     (next: Route, opts?: { mode?: "builtin" | "upload"; scrollTo?: string }) => {
@@ -119,7 +145,8 @@ export function App() {
       setQueueMessage(null);
       setRunning(true);
       setActiveRunIsLive(true);
-      setLiveLabel(sc);
+      setLiveLabel(SCENARIO_FILENAMES[sc] ?? sc);
+      setLiveStartedAt(Date.now());
       setLiveSteps({});
 
       stopStreamRef.current = streamBuiltinDrill(sc, {
@@ -136,12 +163,14 @@ export function App() {
         onDone: () => {
           setQueueMessage(null);
           setRunning(false);
+          setLiveStartedAt(null);
           stopStreamRef.current = null;
         },
         onError: (msg) => {
           setQueueMessage(null);
           setErrorMessage(msg);
           setRunning(false);
+          setLiveStartedAt(null);
           stopStreamRef.current = null;
         },
       });
@@ -159,6 +188,7 @@ export function App() {
       setRunning(true);
       setActiveRunIsLive(true);
       setLiveLabel(target.name);
+      setLiveStartedAt(Date.now());
       setLiveSteps({});
 
       const ac = new AbortController();
@@ -182,11 +212,13 @@ export function App() {
             onDone: () => {
               setQueueMessage(null);
               setRunning(false);
+              setLiveStartedAt(null);
             },
             onError: (msg) => {
               setQueueMessage(null);
               setErrorMessage(msg);
               setRunning(false);
+              setLiveStartedAt(null);
             },
           },
           ac.signal
@@ -197,8 +229,10 @@ export function App() {
         }
         setQueueMessage(null);
         setRunning(false);
+        setLiveStartedAt(null);
       } finally {
         uploadAbortRef.current = null;
+        setLiveStartedAt(null);
       }
     },
     [pendingFile, pinnedBaseline, useBaseline, cancelStreams, refreshStatus]
@@ -240,7 +274,12 @@ export function App() {
     setSelectedRunId(run.run_id);
     setActiveRun(run);
     setActiveRunIsLive(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const el = document.getElementById("console-inspector");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }, []);
 
   const handlePinBaseline = useCallback((run: RunRecord) => {
@@ -259,9 +298,14 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (ownerOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName ?? "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape" && running) {
+        handleCancelDrill();
+        return;
+      }
       const k = e.key.toLowerCase();
       if (k === "h") navigate("landing");
       else if (k === "c" || k === "d") navigate("console", { mode: "builtin" });
@@ -270,7 +314,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [navigate]);
+  }, [navigate, ownerOpen, running, handleCancelDrill]);
 
   return (
     <div className="relative flex min-h-screen flex-col">
@@ -279,6 +323,7 @@ export function App() {
 
       <Navbar
         route={route}
+        consoleMode={consoleMode}
         onNavigate={navigate}
         onOpenOwnerSync={() => setOwnerOpen(true)}
       />
@@ -309,10 +354,12 @@ export function App() {
             onSelectRun={handleSelectRunInLedger}
             liveSteps={liveSteps}
             liveLabel={liveLabel}
+            liveStartedAt={liveStartedAt}
             running={running}
             queueMessage={queueMessage}
             errorMessage={errorMessage}
             onRunBuiltin={runBuiltin}
+            onCancelDrill={handleCancelDrill}
             pendingFile={pendingFile}
             onSelectFile={setPendingFile}
             onRunUpload={() => void runUpload()}

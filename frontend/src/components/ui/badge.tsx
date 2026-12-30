@@ -10,9 +10,6 @@ const badgeVariants = cva(
         default: "bg-[#18181B] text-[#E4E4E7] border-[#27272A]",
         outline: "bg-transparent text-[#A1A1AA] border-[#27272A]",
         secondary: "bg-white/[0.04] text-[#D4D4D8] border-white/10",
-        pass: "bg-[#18181B] text-[#E4E4E7] border-[#27272A]",
-        warn: "bg-[#18181B] text-[#E4E4E7] border-[#27272A]",
-        fail: "bg-[#18181B] text-[#E4E4E7] border-[#27272A]",
       },
     },
     defaultVariants: {
