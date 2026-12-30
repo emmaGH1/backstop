@@ -23,8 +23,8 @@ Open https://backstop-ctrl-b6zs2.sprites.app:
 
 1. **Overview Landing Page (`/`):** Shows the real `tar -tzf → exit 0` vs. Backstop `SILENT_ROT` contrast hydrated live from `/api/runs`, an interactive 4-stage 2-Sprite architecture walkthrough, a direct drag-and-drop backup tester, downloadable sample archives (`GET /api/samples/<name>`), a live recorded activity strip, and a subtle drifting `<canvas>` dot-matrix background.
 2. **Backstop Console (`/console`, `/desk` aliased):**
-   - **Built-in Drills (`GET /api/fire-drill/stream?scenario=<key>`):** Streams all 6 stages over SSE against `backstop-drill`, real read-only Pinecone search against `backstop-baselines`, `python3 -I` script execution with decoy canary checks, and a real checkpoint `v9` restore (~4.5s–13.6s warm; if Pinecone errors or times out at `6s`, the UI surfaces `warn` instead of disguising a `local-db` fallback as `ok`). Concurrent requests queue cleanly over SSE (`event: queued`) rather than hitting a raw `429` (unless `?no_wait=1` is passed or the queue is full).
-   - **Upload Your Own Archive (`POST /api/fire-drill/upload`):** Drop any `.zip`, `.tar.gz`, `.tgz`, or `.tar` up to `5 MiB` (rate-limited at `8/min` per IP, zero Box uploads, zero Meta Muse spend, zero SQLite/Pinecone writes). Pin a healthy `v1` upload as a client-side **Session Baseline** and drop a newer or tampered `v2` to watch Backstop catch silent row or folder drops live.
+   - **Built-in Drills (`GET /api/fire-drill/stream?scenario=<key>`):** Streams all 6 stages over SSE against `backstop-drill`, real read-only Pinecone search against `backstop-baselines`, `python3 -I` script execution with decoy canary checks, and a real checkpoint `v9` restore (~4.5s–31s depending on Fly Sprite checkpoint reboot; if Pinecone errors or times out at `6s`, the UI surfaces `warn` instead of disguising a `local-db` fallback as `ok`). Concurrent requests queue cleanly over SSE (`event: queued`, `55s` wait window) rather than hitting a raw `429` (unless `?no_wait=1` is passed or the queue is full).
+   - **Upload Your Own Archive (`POST /api/fire-drill/upload`):** Drop any `.zip`, `.tar.gz`, `.tgz`, or `.tar` up to `5 MiB` (rate-limited at `8/min` per client IP via `Fly-Client-IP` / `X-Forwarded-For`, zero Box uploads, zero Meta Muse spend, zero SQLite/Pinecone writes). Pin a healthy `v1` upload as a client-side **Session Baseline** and drop a newer or tampered `v2` to watch Backstop catch silent row or folder drops live.
    - **Unpacked Files, SQLite & Downloadable Proofs:** Built with `shadcn/ui` dark-zinc components, Radix UI primitives, `lucide-react` icons, and loading `<Skeleton>` states — every run exposes the 4-tab Forensic Inspector (`Diff & Verdict`, `Files & SQLite`, `Verification Script`, `Proof & Trace`) with downloadable `.backstop-proof.json` and `.backstop-proof.md` certificates.
 3. **Owner Sync (passphrase-gated):** `POST /api/owner/sync` checks `X-Owner-Passphrase` against `BACKSTOP_OWNER_PASSWORD` (constant-time `hmac.compare_digest`, returns HTTP `401` when absent or wrong) to run live Box Inbox syncs with Meta Muse codegen and Box Proof uploads.
 
@@ -80,12 +80,12 @@ Live public SSE Fire Drill verified on `https://backstop-ctrl-b6zs2.sprites.app/
 
 Zero external Python runtime dependencies on either Sprite (runs on local Python `3.9.6` and Sprite Python `3.13.17`):
 
-- `ctrl/` (`2622` lines Python): `web.py` (`813` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
-- `frontend/`: React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) source compiling into `ctrl/static/` (`index.html` `899 B`, `app.css` `34724 B`, `app.js` `397762 B`, gzipped `~131.8 kB` total) · `assets/icon.svg` (`496 B`)
+- `ctrl/` (`2625` lines Python): `web.py` (`815` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
+- `frontend/`: React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) source compiling into `ctrl/static/` (`index.html` `884 B`, `app.css` `37667 B`, `app.js` `406913 B`, gzipped `133.9 kB` total) · `assets/icon.svg` (`496 B`)
 - `drill/` (`736` lines Python): `worker.py` (`683` lines), `protocol.py` (`53` lines)
 - `samples/make_samples.py` (`243` lines Python): deterministic fixture generator
 - `scripts/`: `hour0_probe.py` (`475` lines Python), `deploy.sh`
-- `tests/` (`876` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`21/21` tests passing** (`python3 -m unittest discover -s tests -v`)
+- `tests/` (`905` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`22/22` tests passing** (`python3 -m unittest discover -s tests -v`)
 
 ---
 
@@ -101,7 +101,7 @@ tar -tzf samples/out/life-ledger-w2-silent-rot.tar.gz
 # Rebuild the frontend bundle (React + Vite + Tailwind + shadcn/ui -> ctrl/static/)
 cd frontend && npm install && npm run build && cd ..
 
-# Run all 21 unit, pipeline, web/SSE, upload/diff, queue, anti-slop, and Ruler Sabotage tests
+# Run all 22 unit, pipeline, web/SSE, upload/diff, queue, rate-limit, anti-slop, and Ruler Sabotage tests
 python3 -m unittest discover -s tests -v
 ```
 

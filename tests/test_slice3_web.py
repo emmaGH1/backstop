@@ -1,4 +1,4 @@
-"""Slice 3 tests: Matte Drafting Slate UI tokens, anti-slop ban, /desk route, uploads, 2-version diff, samples, and queue."""
+"""Slice 3 tests: Backstop Console UI tokens, anti-slop ban, /console & /desk routes, uploads, 2-version diff, samples, and queue."""
 from __future__ import annotations
 
 import base64
@@ -185,6 +185,7 @@ class BackstopSlice3WebTests(unittest.TestCase):
         compiled_combined = (html + "\n" + css + "\n" + js).lower()
         for hex_code in BANNED_PURPLE_HEXES:
             self.assertNotIn(hex_code, compiled_combined, f"Banned purple hex found: {hex_code}")
+        self.assertIn(".size??", js, "Expected compiled bundle to read unpacked file .size before .bytes")
 
     def test_status_runs_and_proof_endpoints(self) -> None:
         with urllib.request.urlopen(f"{self.base}/api/status", timeout=5) as r:
@@ -223,6 +224,7 @@ class BackstopSlice3WebTests(unittest.TestCase):
         res = [d for ev, d in events if ev == "result"][0]
         self.assertEqual(res["verdict"], "SILENT_ROT")
         self.assertTrue(res["unpacked_files"])
+        self.assertTrue(all(int(f.get("size", 0)) > 0 for f in res["unpacked_files"]))
         self.assertTrue(res["proof_markdown"])
         self.assertTrue(any(ev == "done" for ev, _ in events))
 
@@ -245,7 +247,8 @@ class BackstopSlice3WebTests(unittest.TestCase):
         self.assertEqual(v1_res["verdict"], "VERIFIED")
         self.assertEqual(v1_res["mode"], "upload")
         self.assertEqual(v1_res["baseline_source"], "none")
-        self.assertTrue(any(f["path"] == "data/ledger.db" for f in v1_res["unpacked_files"]))
+        ledger_entry = next(f for f in v1_res["unpacked_files"] if f["path"] == "data/ledger.db")
+        self.assertGreater(int(ledger_entry.get("size", 0)), 0)
         self.assertEqual(v1_res["sqlite_reports"][0]["tables"]["entries"]["row_count"], 50)
         self.assertIn("Backstop Restore Proof", v1_res["proof_markdown"])
 
@@ -362,6 +365,32 @@ class BackstopSlice3WebTests(unittest.TestCase):
             st2 = json.loads(r.read().decode("utf-8"))
         self.assertEqual(st2["box_append_only_http"], 403)
         self.assertTrue(st2["box_append_only_enforced"])
+
+    def test_upload_rate_limiter_uses_fly_client_ip(self) -> None:
+        # Exhaust bucket for IP A while confirming IP B is still allowed.
+        for i in range(8):
+            self.assertTrue(self.web_srv.check_upload_rate("203.0.113.10"), f"slot {i}")
+        self.assertFalse(self.web_srv.check_upload_rate("203.0.113.10"))
+        req_blocked = urllib.request.Request(
+            f"{self.base}/api/fire-drill/upload",
+            data=json.dumps({"archive_name": "a.zip", "archive_base64": "AA=="}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Fly-Client-IP": "203.0.113.10"},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx_blocked:
+            urllib.request.urlopen(req_blocked, timeout=5)
+        self.assertEqual(ctx_blocked.exception.code, 429)
+
+        # Different Fly-Client-IP is NOT blocked by IP A's bucket (reaches archive validation -> 400).
+        req_other = urllib.request.Request(
+            f"{self.base}/api/fire-drill/upload",
+            data=json.dumps({"archive_name": "bad.exe", "archive_base64": "AA=="}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Fly-Client-IP": "203.0.113.99"},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx_other:
+            urllib.request.urlopen(req_other, timeout=5)
+        self.assertEqual(ctx_other.exception.code, 400)
 
     def test_owner_sync_rejects_bad_passphrase(self) -> None:
         req = urllib.request.Request(

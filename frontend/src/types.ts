@@ -77,8 +77,10 @@ export interface SqliteReport {
 
 export interface UnpackedFile {
   path: string;
-  bytes: number;
+  size?: number;
+  bytes?: number;
   sha256?: string;
+  kind?: string;
 }
 
 export interface SecurityAlarm {

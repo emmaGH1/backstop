@@ -1,4 +1,4 @@
-"""Backstop Daylight Audit & Proof Desk HTTP + SSE server (Python 3.9+ stdlib only)."""
+"""Backstop Console HTTP + SSE server (Python 3.9+ stdlib only)."""
 from __future__ import annotations
 
 import argparse
@@ -387,7 +387,7 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             return False
 
         self._begin_sse_headers()
-        deadline = time.monotonic() + 25.0
+        deadline = time.monotonic() + 55.0
         acquired = False
         try:
             self._send_sse(
@@ -498,7 +498,9 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             self._send_json(413, {"error": f"Upload request exceeds {MAX_UPLOAD_ARCHIVE_BYTES // (1024 * 1024)} MiB archive limit."})
             return
 
-        client_ip = self.client_address[0] if self.client_address else "unknown"
+        fly_ip = self.headers.get("Fly-Client-IP", "").strip()
+        xff = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        client_ip = fly_ip or xff or (self.client_address[0] if self.client_address else "unknown")
         if not self.server.check_upload_rate(client_ip):
             self._send_json(429, {"error": "Upload rate limit reached; wait a minute before testing another archive."})
             return
@@ -793,7 +795,7 @@ def _build_live_server(args: argparse.Namespace) -> BackstopWebServer:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run Backstop Daylight Audit & Proof Desk web server.")
+    parser = argparse.ArgumentParser(description="Run Backstop Console web server.")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--env-file", default=os.environ.get("BACKSTOP_ENV_FILE", "/home/sprite/backstop/ctrl.env"))

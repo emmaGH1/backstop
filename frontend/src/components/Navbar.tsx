@@ -42,7 +42,7 @@ export function Navbar({ route, consoleMode, onNavigate, onOpenOwnerSync }: Navb
               e.preventDefault();
               onNavigate("landing");
             }}
-            className={`${linkBase} ${
+            className={`${linkBase} max-sm:hidden ${
               route === "landing"
                 ? "border-[#F2F4F8] text-[#F2F4F8]"
                 : "border-transparent text-[#8F95A3] hover:border-white/30 hover:text-[#F2F4F8]"
@@ -66,7 +66,7 @@ export function Navbar({ route, consoleMode, onNavigate, onOpenOwnerSync }: Navb
               e.preventDefault();
               onNavigate("console", { mode: "builtin" });
             }}
-            className={`${linkBase} ${
+            className={`${linkBase} max-sm:hidden ${
               route === "console"
                 ? "border-[#F2F4F8] text-[#F2F4F8]"
                 : "border-transparent text-[#8F95A3] hover:border-white/30 hover:text-[#F2F4F8]"
@@ -121,6 +121,30 @@ export function Navbar({ route, consoleMode, onNavigate, onOpenOwnerSync }: Navb
               </PopoverTrigger>
               <PopoverContent side="bottom" align="end" className="w-52 p-2">
                 <div className="flex flex-col gap-0.5 font-ui text-[13px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onNavigate("landing");
+                    }}
+                    className={`sm:hidden rounded-[4px] px-3 py-2 text-left hover:bg-white/[0.06] hover:text-[#F2F4F8] cursor-pointer ${
+                      route === "landing" ? "bg-white/[0.06] text-[#F2F4F8]" : "text-[#D4D4D8]"
+                    }`}
+                  >
+                    Overview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onNavigate("console", { mode: "builtin" });
+                    }}
+                    className={`sm:hidden rounded-[4px] px-3 py-2 text-left hover:bg-white/[0.06] hover:text-[#F2F4F8] cursor-pointer ${
+                      route === "console" ? "bg-white/[0.06] text-[#F2F4F8]" : "text-[#D4D4D8]"
+                    }`}
+                  >
+                    Console
+                  </button>
                   <button
                     type="button"
                     onClick={() => {

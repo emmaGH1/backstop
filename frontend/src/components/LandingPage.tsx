@@ -181,7 +181,7 @@ export function LandingPage({
             />
             <div className="grid grid-cols-1 md:grid-cols-[0.92fr_1.08fr]">
               <div className="border-b border-white/[0.08] bg-[#0B0C10]/55 p-6 md:border-b-0 md:border-r">
-                <div className="font-mono-tech mb-3 text-[10.5px] uppercase tracking-[0.08em] text-[#626775]">
+                <div className="font-mono-tech mb-3 text-[10.5px] uppercase tracking-[0.08em] text-[#8F95A3]">
                   Standard Check
                 </div>
                 {loading || !rotRun ? (
@@ -194,11 +194,11 @@ export function LandingPage({
                 ) : (
                   <div className="font-mono-tech space-y-2.5 text-[12px] leading-[1.75]">
                     <div>
-                      <span className="text-[#626775]">$ </span>
+                      <span className="text-[#8F95A3]">$ </span>
                       tar -tzf {rotRun.archive_name}
                     </div>
                     <div className="text-[#3ECF8E]">→ exit code 0 (OK)</div>
-                    <div className="pt-1 text-[#626775]">PRAGMA integrity_check</div>
+                    <div className="pt-1 text-[#8F95A3]">PRAGMA integrity_check</div>
                     <div className="text-[#3ECF8E]">
                       {(rotRun.sqlite_reports || []).every((s) => s.ok)
                         ? "→ ok (no corruption reported)"
@@ -209,7 +209,7 @@ export function LandingPage({
               </div>
 
               <div className="p-6">
-                <div className="font-mono-tech mb-3 text-[10.5px] uppercase tracking-[0.08em] text-[#626775]">
+                <div className="font-mono-tech mb-3 text-[10.5px] uppercase tracking-[0.08em] text-[#8F95A3]">
                   Backstop X-Ray Diff
                 </div>
                 {loading || !rotRun ? (
@@ -225,7 +225,7 @@ export function LandingPage({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-[#0B0C10] px-5 py-3 font-mono-tech text-[11.5px]">
-              <span className="text-[#626775]">
+              <span className="text-[#8F95A3]">
                 {loading || !rotRun
                   ? "checking live drill isolation…"
                   : `drill: ${rotRun.drill_isolation?.env_secret_count ?? 0} env keys · cp ${
@@ -337,7 +337,7 @@ export function LandingPage({
                       {item.title}
                     </span>
                     {!active && (
-                      <Plus className="h-4 w-4 shrink-0 text-[#626775]" strokeWidth={1.5} />
+                      <Plus className="h-4 w-4 shrink-0 text-[#8F95A3]" strokeWidth={1.5} />
                     )}
                   </button>
                   {active && (
@@ -481,7 +481,7 @@ export function LandingPage({
               <div className="font-serif-display text-[16px] text-[#F2F4F8]">
                 Drop an archive to restore live
               </div>
-              <div className="font-mono-tech text-[11px] text-[#626775]">
+              <div className="font-mono-tech text-[11px] text-[#8F95A3]">
                 .zip · .tar.gz · .tgz · .tar — max 5 MiB
               </div>
               <Button
@@ -502,7 +502,7 @@ export function LandingPage({
             )}
 
             <div className="space-y-2.5">
-              <div className="font-mono-tech text-[11px] text-[#626775]">
+              <div className="font-mono-tech text-[11px] text-[#8F95A3]">
                 Verify locally with{" "}
                 <code className="rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1 py-0.5 text-[#D4D4D8]">
                   tar -tzf
@@ -549,7 +549,7 @@ export function LandingPage({
                 } ${isBottomRow ? "lg:border-b-0" : ""}`}
               >
                 <div className="mb-2.5 flex items-center gap-2">
-                  <Icon className="h-4 w-4 shrink-0 text-[#71717A]" strokeWidth={1.5} />
+                  <Icon className="h-4 w-4 shrink-0 text-[#8F95A3]" strokeWidth={1.5} />
                   <h3 className="font-serif-display text-[16.5px] font-normal text-[#F2F4F8]">
                     {cap.title}
                   </h3>
@@ -633,7 +633,7 @@ export function LandingPage({
                   i % 2 === 0 ? "max-md:border-r max-md:border-white/[0.08]" : ""
                 }`}
               >
-                <div className="font-mono-tech mb-2 text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
+                <div className="font-mono-tech mb-2 text-[10.5px] uppercase tracking-[0.07em] text-[#8F95A3]">
                   {stat.label}
                 </div>
                 {stat.value === null ? (
@@ -643,7 +643,7 @@ export function LandingPage({
                     {stat.value}
                   </div>
                 )}
-                <div className="font-mono-tech mt-2 text-[11px] text-[#626775]">
+                <div className="font-mono-tech mt-2 text-[11px] text-[#8F95A3]">
                   {stat.sub}
                 </div>
               </div>
@@ -681,7 +681,7 @@ export function LandingPage({
                           onClick={() => onOpenRun(r.run_id)}
                           className="group cursor-pointer font-mono-tech text-[12px]"
                         >
-                          <TableCell className="text-[#71717A] whitespace-nowrap">
+                          <TableCell className="text-[#8F95A3] whitespace-nowrap">
                             {formatTime(r.checked_at_utc)}
                           </TableCell>
                           <TableCell className="text-[#F2F4F8] whitespace-nowrap">
@@ -700,7 +700,7 @@ export function LandingPage({
                           </TableCell>
                           <TableCell className="pr-3 text-right">
                             <ChevronRight
-                              className="ml-auto h-3.5 w-3.5 text-[#52525B] transition-all group-hover:translate-x-0.5 group-hover:text-[#F2F4F8]"
+                              className="ml-auto h-3.5 w-3.5 text-[#7D8492] transition-all group-hover:translate-x-0.5 group-hover:text-[#F2F4F8]"
                               strokeWidth={1.5}
                             />
                           </TableCell>
@@ -859,7 +859,7 @@ function WalkthroughWindow({
           <p className="font-mono-tech text-[11.5px] text-[#8F95A3]">
             Pinecone baseline: <code className="text-[#E4E4E7]">{shortId(rotRun?.pinecone_baseline_id)}</code>
             {" · "}
-            Meta Muse check: <code className="text-[#E4E4E7]">{museRun?.agent_model || "muse-ember-1.1"}</code>
+            Meta Muse check: <code className="text-[#E4E4E7]">{museRun?.agent_model || "—"}</code>
           </p>
         </div>
       </>
@@ -867,7 +867,7 @@ function WalkthroughWindow({
   }
 
   if (idx === 1) {
-    const names = status?.connectors?.map((c) => c.provider).join(", ") || "box, pinecone, meta";
+    const names = status?.connectors?.map((c) => c.provider).join(", ") || "—";
     return (
       <>
         <WindowDots
@@ -882,12 +882,12 @@ function WalkthroughWindow({
               <KV label="Connectors" val={names} />
               <KV label="Env keys" val={String(status?.ctrl_env_secrets ?? 0)} />
             </div>
-            <div className="flex items-center justify-center font-mono-tech text-[10.5px] text-[#626775]">
+            <div className="flex items-center justify-center font-mono-tech text-[10.5px] text-[#8F95A3]">
               keyed RPC →
             </div>
             <div className="rounded-[6px] border border-white/25 bg-[#0B0C10] p-4 font-mono-tech text-[11.5px]">
               <div className="mb-2.5 font-semibold text-[#F2F4F8]">backstop-drill</div>
-              <KV label="Egress" val={status?.drill?.egress_policy || "deny *"} />
+              <KV label="Egress" val={status?.drill?.egress_policy || "—"} />
               <KV label="Connectors" val="0" />
               <KV label="Env keys" val={String(status?.drill?.env_secret_count ?? 0)} />
             </div>
@@ -999,7 +999,7 @@ function SchemaWindow({ loading, run }: { loading: boolean; run: RunRecord | nul
           const label = line.key?.trimStart() ?? "";
           return (
             <div key={i} className="flex gap-4 whitespace-pre">
-              <span className="w-5 shrink-0 select-none text-right text-[#52525B]">
+              <span className="w-5 shrink-0 select-none text-right text-[#7D8492]">
                 {i + 1}
               </span>
               <span>
@@ -1007,7 +1007,7 @@ function SchemaWindow({ loading, run }: { loading: boolean; run: RunRecord | nul
                   <>
                     <span>{indent}</span>
                     <span className="text-[#6C9EFF]">"{label}"</span>
-                    <span className="text-[#626775]">: </span>
+                    <span className="text-[#8F95A3]">: </span>
                   </>
                 )}
                 <span
@@ -1015,7 +1015,7 @@ function SchemaWindow({ loading, run }: { loading: boolean; run: RunRecord | nul
                     line.ok
                       ? "text-[#3ECF8E]"
                       : line.dim
-                      ? "text-[#71717A]"
+                      ? "text-[#8F95A3]"
                       : "text-[#E4E4E7]"
                   }
                 >
@@ -1033,7 +1033,7 @@ function SchemaWindow({ loading, run }: { loading: boolean; run: RunRecord | nul
 function KV({ label, val }: { label: string; val: string }) {
   return (
     <div className="flex justify-between gap-2 border-b border-white/[0.06] py-1 last:border-b-0">
-      <span className="text-[#71717A]">{label}</span>
+      <span className="text-[#8F95A3]">{label}</span>
       <span className="text-right text-[#F2F4F8]">{val}</span>
     </div>
   );
@@ -1042,7 +1042,7 @@ function KV({ label, val }: { label: string; val: string }) {
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[6px] border border-[#27272A] bg-[#0B0C10] p-3.5">
-      <div className="font-mono-tech mb-1 text-[10px] uppercase tracking-[0.07em] text-[#71717A]">
+      <div className="font-mono-tech mb-1 text-[10px] uppercase tracking-[0.07em] text-[#8F95A3]">
         {label}
       </div>
       <div className="font-mono-tech break-all text-[12px] text-[#F2F4F8]">{value}</div>

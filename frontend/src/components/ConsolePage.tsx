@@ -103,8 +103,8 @@ function StepIcon({ status }: { status: string }) {
   if (status === "running") return <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D4A75A]" strokeWidth={1.75} />;
   if (status === "warn") return <AlertTriangle className="h-3.5 w-3.5 text-[#D4A75A]" strokeWidth={1.75} />;
   if (status === "fail" || status === "blocked") return <XCircle className="h-3.5 w-3.5 text-[#F87171]" strokeWidth={1.75} />;
-  if (status === "skipped" || status === "info") return <MinusCircle className="h-3.5 w-3.5 text-[#71717A]" strokeWidth={1.75} />;
-  return <Circle className="h-3.5 w-3.5 text-[#52525B]" strokeWidth={1.5} />;
+  if (status === "skipped" || status === "info") return <MinusCircle className="h-3.5 w-3.5 text-[#8F95A3]" strokeWidth={1.75} />;
+  return <Circle className="h-3.5 w-3.5 text-[#7D8492]" strokeWidth={1.5} />;
 }
 
 export function ConsolePage(props: ConsolePageProps) {
@@ -341,7 +341,7 @@ export function ConsolePage(props: ConsolePageProps) {
                       }`}
                     />
                     <span>{sc.name}</span>
-                    <span className="text-[11px] text-[#71717A]">{sc.tag}</span>
+                    <span className="text-[11px] text-[#8F95A3]">{sc.tag}</span>
                   </button>
                 );
               })}
@@ -409,13 +409,13 @@ export function ConsolePage(props: ConsolePageProps) {
                   {pendingFile ? (
                     <FileArchive className="h-5 w-5 shrink-0 text-[#F2F4F8]" strokeWidth={1.5} />
                   ) : (
-                    <UploadCloud className="h-5 w-5 shrink-0 text-[#71717A]" strokeWidth={1.5} />
+                    <UploadCloud className="h-5 w-5 shrink-0 text-[#8F95A3]" strokeWidth={1.5} />
                   )}
                   <div className="min-w-0">
                     <div className="truncate text-[13.5px] font-medium text-[#F2F4F8]">
                       {pendingFile ? pendingFile.name : "Drop a .zip, .tar.gz, .tgz, or .tar archive"}
                     </div>
-                    <div className="font-mono-tech text-[11px] text-[#71717A]">
+                    <div className="font-mono-tech text-[11px] text-[#8F95A3]">
                       {pendingFile
                         ? `${formatBytes(pendingFile.size)} · ready to restore on backstop-drill`
                         : "Max 5 MiB · isolated unpack · zero Box/Meta/DB writes"}
@@ -442,7 +442,7 @@ export function ConsolePage(props: ConsolePageProps) {
             <div className="flex flex-col justify-between gap-3">
               <div className="rounded-[6px] border border-[#27272A] bg-[#111113] p-3.5">
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="font-mono-tech text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+                  <span className="font-mono-tech text-[10px] uppercase tracking-[0.08em] text-[#8F95A3]">
                     Session Baseline (v1 → v2 Diff)
                   </span>
                   {pinnedBaseline && (
@@ -471,7 +471,7 @@ export function ConsolePage(props: ConsolePageProps) {
                     </label>
                   </div>
                 ) : (
-                  <p className="text-[12px] leading-relaxed text-[#71717A]">
+                  <p className="text-[12px] leading-relaxed text-[#8F95A3]">
                     Upload a healthy v1 archive, then click <span className="text-[#D4D4D8]">Pin as Session Baseline</span> to catch silent row drops in v2.
                   </p>
                 )}
@@ -557,7 +557,7 @@ export function ConsolePage(props: ConsolePageProps) {
                 </Button>
               </>
             ) : (
-              <span className="font-mono-tech text-[11.5px] text-[#71717A]">
+              <span className="font-mono-tech text-[11.5px] text-[#8F95A3]">
                 {totalMs > 0 ? `total ${totalMs} ms` : ""}
               </span>
             )}
@@ -581,8 +581,8 @@ export function ConsolePage(props: ConsolePageProps) {
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tech text-[10px] text-[#71717A]">{meta.idx}</span>
-                  <span className="font-mono-tech text-[10px] text-[#71717A]">
+                  <span className="font-mono-tech text-[10px] text-[#8F95A3]">{meta.idx}</span>
+                  <span className="font-mono-tech text-[10px] text-[#8F95A3]">
                     {evt?.elapsed_ms ? `${evt.elapsed_ms} ms` : ""}
                   </span>
                 </div>
@@ -610,7 +610,7 @@ export function ConsolePage(props: ConsolePageProps) {
             <button
               type="button"
               onClick={() => setPinnedStepKey(null)}
-              className="shrink-0 text-[10.5px] text-[#71717A] hover:text-[#F2F4F8] cursor-pointer"
+              className="shrink-0 text-[10.5px] text-[#8F95A3] hover:text-[#F2F4F8] cursor-pointer"
             >
               follow latest
             </button>
@@ -637,11 +637,11 @@ export function ConsolePage(props: ConsolePageProps) {
                 {loading && !running ? (
                   <Skeleton className="mt-1 h-3.5 w-48" />
                 ) : running ? (
-                  <div className="font-mono-tech text-[11px] text-[#71717A]">
+                  <div className="font-mono-tech text-[11px] text-[#8F95A3]">
                     streaming live restore from backstop-drill…
                   </div>
                 ) : (
-                  <div className="font-mono-tech flex items-center gap-1.5 text-[11px] text-[#71717A]">
+                  <div className="font-mono-tech flex items-center gap-1.5 text-[11px] text-[#8F95A3]">
                     <span className="truncate">
                       sha256: {(activeRun?.archive_sha256 || "").slice(0, 20) || "—"} ·{" "}
                       {formatBytes(activeRun?.archive_bytes)}
@@ -651,7 +651,7 @@ export function ConsolePage(props: ConsolePageProps) {
                         type="button"
                         aria-label="Copy SHA-256"
                         onClick={() => copyText("sha", activeRun.archive_sha256)}
-                        className="text-[#71717A] hover:text-[#F2F4F8] cursor-pointer"
+                        className="text-[#8F95A3] hover:text-[#F2F4F8] cursor-pointer"
                       >
                         {copiedKey === "sha" ? (
                           <Check className="h-3 w-3 text-[#3ECF8E]" />
@@ -666,7 +666,7 @@ export function ConsolePage(props: ConsolePageProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-tech mr-1 text-[11.5px] text-[#71717A]">
+              <span className="font-mono-tech mr-1 text-[11.5px] text-[#8F95A3]">
                 tar -tzf:{" "}
                 <span
                   className={
@@ -735,7 +735,7 @@ export function ConsolePage(props: ConsolePageProps) {
                 {loading || running ? (
                   <InspectorSkeleton runningLabel={running ? activeRunningLabel : undefined} />
                 ) : !activeRun ? (
-                  <p className="text-[13px] text-[#71717A]">No run selected.</p>
+                  <p className="text-[13px] text-[#8F95A3]">No run selected.</p>
                 ) : (
                   <>
                     <TabsContent value="diff">
@@ -786,7 +786,7 @@ export function ConsolePage(props: ConsolePageProps) {
               .
             </p>
           </div>
-          <span className="font-mono-tech text-[11.5px] text-[#71717A]">
+          <span className="font-mono-tech text-[11.5px] text-[#8F95A3]">
             {loading ? "—" : `${runs.length} recorded`}
           </span>
         </div>
@@ -833,7 +833,7 @@ export function ConsolePage(props: ConsolePageProps) {
                             : ""
                         }`}
                       >
-                        <TableCell className="whitespace-nowrap text-[#71717A]">
+                        <TableCell className="whitespace-nowrap text-[#8F95A3]">
                           {formatTime(r.checked_at_utc)}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-[#F2F4F8]">
@@ -903,8 +903,8 @@ function IsoFooter({ run }: { run: RunRecord }) {
   const rst = run.drill_reset ?? {};
   const iso = run.drill_isolation ?? {};
   return (
-    <div className="font-mono-tech mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#27272A] pt-4 text-[11px] text-[#71717A]">
-      <span>egress: <span className="text-[#E4E4E7]">{iso.egress_policy || "deny *"}</span></span>
+    <div className="font-mono-tech mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#27272A] pt-4 text-[11px] text-[#8F95A3]">
+      <span>egress: <span className="text-[#E4E4E7]">{iso.egress_policy || "—"}</span></span>
       <span>drill keys: <span className="text-[#E4E4E7]">{iso.env_secret_count ?? 0}</span></span>
       <span>checkpoint: <span className="text-[#E4E4E7]">{rst.checkpoint_id || "—"}</span></span>
       <span>
@@ -932,7 +932,7 @@ function MetaItem({
 }) {
   return (
     <div className="rounded-[4px] bg-[#09090B] px-3 py-2.5" title={title}>
-      <div className="font-mono-tech mb-1 text-[10px] uppercase tracking-[0.07em] text-[#71717A]">
+      <div className="font-mono-tech mb-1 text-[10px] uppercase tracking-[0.07em] text-[#8F95A3]">
         {label}
       </div>
       <div className="font-mono-tech flex items-center gap-1.5 break-all text-[12px] text-[#E4E4E7]">
@@ -1060,7 +1060,7 @@ function DiffTab({
       <ul className="mt-4 space-y-1.5 text-[12.5px] text-[#A1A1AA]">
         {(run.reasons ?? []).map((reason, i) => (
           <li key={i} className="flex items-start gap-2">
-            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#71717A]" />
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#8F95A3]" />
             <span>{reason}</span>
           </li>
         ))}
@@ -1091,7 +1091,7 @@ function FilesTab({ run }: { run: RunRecord }) {
     <div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
-          <div className="font-mono-tech mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-[0.07em] text-[#71717A]">
+          <div className="font-mono-tech mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-[0.07em] text-[#8F95A3]">
             <span>Unpacked Files</span>
             <span>
               {showFilter && trimmed
@@ -1102,7 +1102,7 @@ function FilesTab({ run }: { run: RunRecord }) {
           {showFilter && (
             <div className="relative mb-2.5">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#52525B]"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7D8492]"
                 strokeWidth={1.5}
               />
               <input
@@ -1111,7 +1111,7 @@ function FilesTab({ run }: { run: RunRecord }) {
                 onChange={(e) => setFilterQuery(e.target.value)}
                 placeholder="Filter paths…"
                 aria-label="Filter unpacked file paths"
-                className="font-mono-tech h-8 w-full rounded-[4px] border border-[#27272A] bg-[#09090B] pl-8 pr-3 text-[12px] text-[#E4E4E7] placeholder:text-[#52525B] focus:border-white/30 focus:outline-none"
+                className="font-mono-tech h-8 w-full rounded-[4px] border border-[#27272A] bg-[#09090B] pl-8 pr-3 text-[12px] text-[#E4E4E7] placeholder:text-[#7D8492] focus:border-white/30 focus:outline-none"
               />
             </div>
           )}
@@ -1130,16 +1130,16 @@ function FilesTab({ run }: { run: RunRecord }) {
                     <TableRow key={f.path} className="hover:bg-transparent">
                       <TableCell className="text-[#E4E4E7]">{f.path}</TableCell>
                       <TableCell className="whitespace-nowrap text-right text-[#A1A1AA]">
-                        {formatBytes(f.bytes)}
+                        {formatBytes(f.size ?? f.bytes)}
                       </TableCell>
-                      <TableCell className="text-[#71717A]">
+                      <TableCell className="text-[#8F95A3]">
                         {(f.sha256 || "").slice(0, 12) || "—"}
                       </TableCell>
                     </TableRow>
                   ))}
                   {visibleFiles.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={3} className="py-6 text-center text-[#71717A]">
+                      <TableCell colSpan={3} className="py-6 text-center text-[#8F95A3]">
                         No paths match “{filterQuery}”.
                       </TableCell>
                     </TableRow>
@@ -1157,14 +1157,14 @@ function FilesTab({ run }: { run: RunRecord }) {
               ))}
             </div>
           ) : (
-            <div className="rounded-[6px] bg-[#09090B] p-4 text-[12.5px] text-[#71717A]">
+            <div className="rounded-[6px] bg-[#09090B] p-4 text-[12.5px] text-[#8F95A3]">
               Older Box records store aggregate counts only ({run.snapshot?.file_count ?? 0} files). Run a live drill or upload to view full extracted manifests.
             </div>
           )}
         </div>
 
         <div>
-          <div className="font-mono-tech mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-[0.07em] text-[#71717A]">
+          <div className="font-mono-tech mb-2.5 flex items-center justify-between text-[11px] uppercase tracking-[0.07em] text-[#8F95A3]">
             <span>SQLite Inspection (Read-Only)</span>
             <span>{sqlReports.length} DB</span>
           </div>
@@ -1194,7 +1194,7 @@ function FilesTab({ run }: { run: RunRecord }) {
                             <TableCell className="text-right text-[#F2F4F8]">
                               {info.row_count}
                             </TableCell>
-                            <TableCell className="text-[#71717A]">
+                            <TableCell className="text-[#8F95A3]">
                               {(info.columns || []).join(", ")}
                             </TableCell>
                           </TableRow>
@@ -1202,7 +1202,7 @@ function FilesTab({ run }: { run: RunRecord }) {
                       </TableBody>
                     </Table>
                   ) : (
-                    <p className="font-mono-tech text-[11.5px] text-[#71717A]">
+                    <p className="font-mono-tech text-[11.5px] text-[#8F95A3]">
                       {sr.error || "No user tables found."}
                     </p>
                   )}
@@ -1210,7 +1210,7 @@ function FilesTab({ run }: { run: RunRecord }) {
               ))}
             </div>
           ) : (
-            <div className="rounded-[6px] bg-[#09090B] p-4 text-[12.5px] text-[#71717A]">
+            <div className="rounded-[6px] bg-[#09090B] p-4 text-[12.5px] text-[#8F95A3]">
               No SQLite databases detected inside this archive.
             </div>
           )}
@@ -1248,7 +1248,7 @@ function AgentTab({
       </div>
 
       <div className="mb-2 flex items-center justify-between">
-        <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
+        <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.07em] text-[#8F95A3]">
           Verification Script (python3 -I)
         </span>
         <button
@@ -1263,7 +1263,7 @@ function AgentTab({
       <div className="font-mono-tech max-h-72 overflow-auto rounded-[6px] bg-[#09090B] p-4 text-[11.5px] leading-relaxed text-[#E4E4E7]">
         {script.split("\n").map((line, i) => (
           <div key={i} className="flex gap-4 whitespace-pre">
-            <span className="w-6 shrink-0 select-none text-right text-[#52525B]">
+            <span className="w-6 shrink-0 select-none text-right text-[#7D8492]">
               {i + 1}
             </span>
             <span>{line || " "}</span>
@@ -1271,7 +1271,7 @@ function AgentTab({
         ))}
       </div>
 
-      <div className="font-mono-tech mb-2 mt-5 text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
+      <div className="font-mono-tech mb-2 mt-5 text-[10.5px] uppercase tracking-[0.07em] text-[#8F95A3]">
         Execution Stdout (exit {run.agent_exit_code ?? "—"})
       </div>
       <pre className="font-mono-tech max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-[6px] bg-[#09090B] p-4 text-[11.5px] leading-relaxed text-[#A1A1AA]">
@@ -1310,7 +1310,7 @@ function ProofTab({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
-          <div className="font-mono-tech mb-2.5 text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
+          <div className="font-mono-tech mb-2.5 text-[10.5px] uppercase tracking-[0.07em] text-[#8F95A3]">
             6-Step Trace
           </div>
           <div className="rounded-[6px] bg-[#09090B]">
@@ -1351,7 +1351,7 @@ function ProofTab({
 
         <div>
           <div className="mb-2.5 flex items-center justify-between">
-            <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.07em] text-[#71717A]">
+            <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.07em] text-[#8F95A3]">
               Proof Certificate JSON (v1.0)
             </span>
             <button

@@ -61,7 +61,7 @@ export function OwnerSyncModal({ open, onOpenChange, onSynced }: OwnerSyncModalP
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
               placeholder="BACKSTOP_OWNER_PASSWORD"
-              className="font-mono-tech h-9 rounded-[4px] border border-[#27272A] bg-[#09090B] px-3 text-[13px] text-[#F2F4F8] placeholder:text-[#52525B] focus:border-white/40 focus:outline-none"
+              className="font-mono-tech h-9 rounded-[4px] border border-[#27272A] bg-[#09090B] px-3 text-[13px] text-[#F2F4F8] placeholder:text-[#7D8492] focus:border-white/40 focus:outline-none"
             />
           </div>
 

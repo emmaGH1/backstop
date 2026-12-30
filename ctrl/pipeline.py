@@ -220,7 +220,7 @@ def run_audit_pipeline(
         baseline_updated = False
 
     drill_isolation = {
-        "egress_policy": "deny *",
+        "egress_policy": "deny * (configured)",
         "connector_grants": 0,
         "env_secret_count": unpack_report.get("env_secret_count", 0),
     }

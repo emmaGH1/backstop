@@ -30,7 +30,7 @@ export function Footer({ status, onNavigate, onQuickDrill, onOpenOwnerSync }: Fo
             >
               MIT License
             </a>
-            <span className="text-[#5D6370]">·</span>
+            <span className="text-[#8F95A3]">·</span>
             <a
               href="https://github.com/emmaGH1/backstop"
               target="_blank"
@@ -41,7 +41,7 @@ export function Footer({ status, onNavigate, onQuickDrill, onOpenOwnerSync }: Fo
               <ArrowUpRight className="h-3 w-3 opacity-60" strokeWidth={1.5} />
             </a>
           </div>
-          <p className="mb-6 max-w-[280px] font-mono-tech text-[11.5px] leading-relaxed text-[#626775]">
+          <p className="mb-6 max-w-[280px] font-mono-tech text-[11.5px] leading-relaxed text-[#8F95A3]">
             Zero provider keys on either Sprite. Pure Python stdlib across two isolated microVMs.
           </p>
 
@@ -76,7 +76,7 @@ export function Footer({ status, onNavigate, onQuickDrill, onOpenOwnerSync }: Fo
               <div className="space-y-1.5 font-mono-tech text-[11px]">
                 <Row label="ctrl env keys" value={String(status?.ctrl_env_secrets ?? "—")} />
                 <Row label="ctrl connectors" value={connectors} />
-                <Row label="drill egress" value={d?.egress_policy || "deny *"} />
+                <Row label="drill egress" value={d?.egress_policy || "—"} />
                 <Row label="drill env keys" value={d?.ok ? String(d.env_secret_count ?? 0) : "—"} />
                 <Row
                   label="boot / checkpoint"
