@@ -1,0 +1,9 @@
+# Internal hackathon planning & agent kit
+.hackathon/
+
+# Runtime, generated fixtures, caches, and secrets
+__pycache__/
+*.pyc
+samples/out/
+data/
+.env*

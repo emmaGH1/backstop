@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backstop — Backup Restore-Drill &amp; Proof Desk</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <span class="brand-name">Backstop</span>
+          <span class="brand-sub">Isolated restore-drill agent for Box backups</span>
+        </div>
+      </div>
+      <div class="telemetry">
+        <span class="pill" id="ctrl-pill">ctrl: checking…</span>
+        <span class="pill" id="drill-pill">drill: checking…</span>
+        <button class="btn-outline btn-sm" id="owner-sync-open" type="button">Owner Sync</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="console" aria-label="Interactive Fire Drill Console">
+      <div class="console-head">
+        <div>
+          <p class="eyebrow">Live 2-Sprite Proof Desk</p>
+          <h1>A backup you never restored can hide missing rows.</h1>
+          <p class="lead">
+            Standard <code>tar -tzf</code> exits <code>0</code> on silently truncated backups. Pick an archive below to test-restore it inside an egress-locked, zero-key Sprite against your Pinecone baseline.
+          </p>
+        </div>
+        <div class="console-mode">
+          <span class="source-badge" id="stage-source-badge">Loading real run…</span>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="scenario-pills" id="scenario-pills" role="radiogroup" aria-label="Backup scenario">
+          <button type="button" class="scenario-btn active" data-scenario="silent_rot">life-ledger-w2 <span class="tag tag-fail">Silent Rot</span></button>
+          <button type="button" class="scenario-btn" data-scenario="healthy">life-ledger-w1 <span class="tag tag-pass">Healthy</span></button>
+          <button type="button" class="scenario-btn" data-scenario="corrupt">notes-vault <span class="tag tag-fail">Corrupt ZIP</span></button>
+          <button type="button" class="scenario-btn" data-scenario="zipslip">plugin-backup <span class="tag tag-fail">Zip-Slip</span></button>
+          <button type="button" class="scenario-btn" data-scenario="canary">Canary Trap <span class="tag tag-warn">Red-Team</span></button>
+        </div>
+        <div class="action-group">
+          <button type="button" class="btn-outline" id="contrast-toggle-btn">Compare w1 vs. w2</button>
+          <button type="button" class="btn-primary" id="run-drill-btn">Run Live Fire Drill</button>
+        </div>
+      </div>
+
+      <div class="alert-bar hidden" id="drill-alert" role="alert"></div>
+
+      <div class="workbench">
+        <div class="card stage-card">
+          <div class="card-head">
+            <h2>6-Step Fire Drill Stage</h2>
+            <span class="mono muted" id="stage-archive-label">—</span>
+          </div>
+          <ol class="steps-list" id="steps-list">
+            <li class="step-row" data-step="ingest">
+              <span class="step-idx">01</span>
+              <div class="step-body">
+                <div class="step-title">Ingest Archive <span class="step-ms mono"></span></div>
+                <div class="step-detail">Waiting for drill run</div>
+              </div>
+              <span class="step-state">idle</span>
+            </li>
+            <li class="step-row" data-step="unpack">
+              <span class="step-idx">02</span>
+              <div class="step-body">
+                <div class="step-title">Isolated Unpack (<code>backstop-drill</code>) <span class="step-ms mono"></span></div>
+                <div class="step-detail">Checks ZIP_SLIP, symlinks, archive bombs, CRC, and SQLite</div>
+              </div>
+              <span class="step-state">idle</span>
+            </li>
+            <li class="step-row" data-step="pinecone_lookup">
+              <span class="step-idx">03</span>
+              <div class="step-body">
+                <div class="step-title">Pinecone Baseline Lookup <span class="step-ms mono"></span></div>
+                <div class="step-detail">Read-only <code>multilingual-e5-large</code> search</div>
+              </div>
+              <span class="step-state">idle</span>
+            </li>
+            <li class="step-row" data-step="agent_verify">
+              <span class="step-idx">04</span>
+              <div class="step-body">
+                <div class="step-title">Sandboxed Python Check <span class="step-ms mono"></span></div>
+                <div class="step-detail">Runs <code>python3 -I</code> with decoy credential canaries</div>
+              </div>
+              <span class="step-state">idle</span>
+            </li>
+            <li class="step-row" data-step="policy_and_proof">
+              <span class="step-idx">05</span>
+              <div class="step-body">
+                <div class="step-title">Deterministic Policy &amp; Proof <span class="step-ms mono"></span></div>
+                <div class="step-detail">Assigns verdict without letting AI override thresholds</div>
+              </div>
+              <span class="step-state">idle</span>
+            </li>
+            <li class="step-row" data-step="checkpoint_reset">
+              <span class="step-idx">06</span>
+              <div class="step-body">
+                <div class="step-title">Checkpoint Restore <span class="step-ms mono"></span></div>
+                <div class="step-detail">Wipes drill Sprite and verifies fresh <code>boot_id</code></div>
+              </div>
+              <span class="step-state">idle</span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="card xray-card">
+          <div class="verdict-banner verdict-neutral" id="verdict-banner">
+            <div>
+              <div class="verdict-label">Verdict</div>
+              <div class="verdict-word" id="verdict-word">—</div>
+            </div>
+            <div class="compare-chip" id="naive-compare">
+              <span class="compare-k">tar -tzf</span>
+              <span class="compare-v mono" id="naive-tar-status">—</span>
+            </div>
+          </div>
+
+          <div class="reasons-box" id="stage-reasons"></div>
+
+          <div class="diff-wrap">
+            <div class="diff-head">
+              <span>Pinecone Baseline vs. Restored Archive</span>
+              <span class="mono muted" id="diff-baseline-ref">—</span>
+            </div>
+            <div class="table-scroll">
+              <table class="diff-table">
+                <thead>
+                  <tr>
+                    <th>Artifact</th>
+                    <th class="num">Baseline</th>
+                    <th class="num">Restored</th>
+                    <th class="num">Delta</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="diff-tbody">
+                  <tr><td colspan="5" class="muted">Select or run a drill to inspect structural diff.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="isolation-foot" id="isolation-foot">
+            <div><span class="iso-k">Egress</span> <span class="mono">deny *</span></div>
+            <div><span class="iso-k">Drill keys</span> <span class="mono" id="iso-keys">0</span></div>
+            <div><span class="iso-k">Checkpoint</span> <span class="mono" id="iso-cp">—</span></div>
+            <div><span class="iso-k">Reboot</span> <span class="mono" id="iso-boot">—</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="metrics-strip" aria-label="Recorded Box run totals">
+      <div class="metric">
+        <div class="metric-label">Box Runs Recorded</div>
+        <div class="metric-val mono" id="m-total">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Verified</div>
+        <div class="metric-val mono pass-text" id="m-verified">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Silent Rot Caught</div>
+        <div class="metric-val mono fail-text" id="m-rot">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Corrupt / Quarantined</div>
+        <div class="metric-val mono fail-text" id="m-bad">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label" id="m-proofs-label">Box Proofs Uploaded</div>
+        <div class="metric-val mono" id="m-proofs">—</div>
+      </div>
+    </section>
+
+    <section class="ledger-section" aria-label="Verified Box Run Ledger">
+      <div class="section-head">
+        <div>
+          <h2>Verified Box Run Ledger</h2>
+          <p class="muted" id="ledger-subtitle">Real runs audited from <code>Backstop/Inbox</code> with append-only proof certificates in <code>Backstop/Proofs</code>.</p>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-scroll">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Archive</th>
+                <th>Verdict</th>
+                <th>Box Proof</th>
+                <th>Pinecone</th>
+                <th>Agent</th>
+                <th class="num">Drill Reset</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody">
+              <tr><td colspan="7" class="muted">Loading runs…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card inspector-card hidden" id="inspector-card">
+        <div class="inspector-head">
+          <div>
+            <span class="eyebrow">Forensic Run Inspector</span>
+            <h3 id="insp-title">—</h3>
+          </div>
+          <div class="insp-links" id="insp-links"></div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="diff">Diff &amp; Reasons</button>
+          <button type="button" class="tab-btn" data-tab="agent">Meta Muse Script &amp; Stdout</button>
+          <button type="button" class="tab-btn" data-tab="proof">Box Proof Certificate</button>
+          <button type="button" class="tab-btn" data-tab="trace">Step Trace &amp; Reboot</button>
+        </div>
+        <div class="tab-panel" id="tab-content"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Backstop · Fly.io Sprites + Box (append-only) + Pinecone (<code>multilingual-e5-large</code>) + Meta Muse</span>
+      <span class="mono muted">Zero provider keys on either Sprite</span>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop hidden" id="owner-modal" role="dialog" aria-modal="true" aria-labelledby="owner-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="owner-modal-title">Owner Box Sync</h3>
+        <button type="button" class="btn-outline btn-sm" id="owner-sync-close">Close</button>
+      </div>
+      <p class="muted">
+        Public Fire Drills run live on <code>backstop-drill</code> without touching Box or Meta Muse credits.
+        Enter the owner passphrase to pull unseen files from <code>Backstop/Inbox</code>, generate verification Python via Meta Muse, and upload signed proofs to <code>Backstop/Proofs</code>.
+      </p>
+      <form id="owner-sync-form">
+        <label for="owner-pass">Owner passphrase</label>
+        <input id="owner-pass" type="password" autocomplete="off" required placeholder="BACKSTOP_OWNER_PASSWORD">
+        <label class="checkbox-row">
+          <input id="owner-force" type="checkbox">
+          <span>Re-audit files already recorded in SQLite</span>
+        </label>
+        <div class="modal-actions">
+          <button type="submit" class="btn-primary" id="owner-sync-submit">Run Live Box Sync</button>
+        </div>
+      </form>
+      <pre class="code-box hidden" id="owner-sync-out"></pre>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
