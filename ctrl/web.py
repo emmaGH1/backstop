@@ -36,6 +36,7 @@ _STATIC_MIME_BY_EXT = {
     ".png": "image/png",
     ".woff2": "font/woff2",
     ".json": "application/json; charset=utf-8",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
 }
 
 
@@ -585,7 +586,7 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             self._send_head(200, "text/html; charset=utf-8", size)
             return
         if path == "/favicon.ico" and FAVICON_PATH.exists():
-            self._send_head(200, "image/svg+xml", FAVICON_PATH.stat().st_size)
+            self._send_head(200, "image/svg+xml", FAVICON_PATH.stat().st_size, extra_headers={"Cache-Control": "no-cache"})
             return
         if path.startswith("/static/"):
             resolved = _resolve_static_file(path[len("/static/") :])
@@ -598,12 +599,14 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             return
         self._send_head(404, "application/json; charset=utf-8", 0)
 
-    def _send_head(self, status: int, content_type: str, content_length: int) -> None:
+    def _send_head(self, status: int, content_type: str, content_length: int, extra_headers: Optional[dict[str, str]] = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         if content_length:
             self.send_header("Content-Length", str(content_length))
         self.send_header("X-Content-Type-Options", "nosniff")
+        for k, v in (extra_headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
 
     def do_GET(self) -> None:  # noqa: N802
@@ -612,7 +615,7 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed.query)
 
         if path == "/favicon.ico" and FAVICON_PATH.exists():
-            self._send_bytes(200, "image/svg+xml", FAVICON_PATH.read_bytes())
+            self._send_bytes(200, "image/svg+xml", FAVICON_PATH.read_bytes(), extra_headers={"Cache-Control": "no-cache"})
             return
 
         if path in ("/", "/index.html", "/console", "/desk"):

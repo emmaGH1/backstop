@@ -355,6 +355,22 @@ class BackstopSlice3WebTests(unittest.TestCase):
         with urllib.request.urlopen(f"{self.base}/favicon.ico", timeout=5) as r:
             self.assertEqual(r.status, 200)
             self.assertIn("image/svg+xml", r.headers.get("Content-Type", ""))
+            self.assertEqual(r.headers.get("Cache-Control"), "no-cache")
+        with urllib.request.urlopen(f"{self.base}/", timeout=5) as r:
+            index_html = r.read().decode("utf-8")
+        self.assertIn("/static/icon.svg?v=2", index_html)
+        self.assertIn('property="og:image"', index_html)
+        self.assertIn('name="twitter:card"', index_html)
+        for asset_path, expected_mime in (
+            ("/static/icon.svg", "image/svg+xml"),
+            ("/static/favicon-32.png", "image/png"),
+            ("/static/apple-touch-icon.png", "image/png"),
+            ("/static/og-image.png", "image/png"),
+            ("/static/site.webmanifest", "application/manifest+json"),
+        ):
+            with urllib.request.urlopen(f"{self.base}{asset_path}", timeout=5) as r:
+                self.assertEqual(r.status, 200, asset_path)
+                self.assertIn(expected_mime, r.headers.get("Content-Type", ""), asset_path)
         # Unprobed DB must report null rather than hardcoded 403.
         with urllib.request.urlopen(f"{self.base}/api/status", timeout=5) as r:
             st = json.loads(r.read().decode("utf-8"))
