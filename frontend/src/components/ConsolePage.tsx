@@ -294,7 +294,7 @@ export function ConsolePage(props: ConsolePageProps) {
                 <span>
                   ctrl: {status.ctrl_env_secrets} keys · drill:{" "}
                   {d?.ok
-                    ? `deny *, ${d.env_secret_count ?? 0} keys, cp ${d.checkpoint_id || "—"}, boot ${d.boot_id || "?"}`
+                    ? `${d.egress_policy || "—"}, ${d.env_secret_count ?? 0} keys, cp ${d.checkpoint_id || "—"}, boot ${d.boot_id || "?"}`
                     : "unreachable"}{" "}
                   ·{" "}
                   {status.box_append_only_http

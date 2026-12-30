@@ -64,7 +64,7 @@ export function Footer({ status, onNavigate, onQuickDrill, onOpenOwnerSync }: Fo
                   {!status
                     ? "checking live Sprites…"
                     : d?.ok
-                    ? `2 Sprites · deny * · ${d.env_secret_count ?? 0} keys`
+                    ? `2 Sprites · ${d.egress_policy || "—"} · ${d.env_secret_count ?? 0} keys`
                     : "drill: unreachable"}
                 </span>
               </button>

@@ -20,7 +20,7 @@ export function Navbar({ route, consoleMode, onNavigate, onOpenOwnerSync }: Navb
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0E0F12]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-[60px] w-full max-w-[1180px] items-center justify-between gap-4 border-x border-white/[0.08] px-12 max-sm:px-4">
+      <div className="mx-auto flex h-[60px] w-full max-w-[1180px] items-center justify-between gap-4 border-x border-white/[0.08] px-4 sm:px-6 lg:px-12">
         <a
           href="/"
           onClick={(e) => {
@@ -35,7 +35,7 @@ export function Navbar({ route, consoleMode, onNavigate, onOpenOwnerSync }: Navb
           </span>
         </a>
 
-        <nav className="flex items-center gap-6 max-sm:gap-2.5" aria-label="Primary navigation">
+        <nav className="flex items-center gap-2.5 sm:gap-4 lg:gap-6" aria-label="Primary navigation">
           <a
             href="/"
             onClick={(e) => {

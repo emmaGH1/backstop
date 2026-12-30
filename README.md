@@ -7,6 +7,24 @@
 - **Built for:** Fly.io Hack-mas 2026 (`Dec 26, 2026 – Jan 1, 2027`)
 - **Stack:** Fly.io Sprites (2-Sprite isolation + checkpoints + egress policy + connectors) · Box (append-only proof vault) · Pinecone (`multilingual-e5-large` integrated embeddings) · Meta Muse (`muse-ember-1.1`) · Python 3.9+/3.13 stdlib backend (zero external runtime deps on Sprite) · React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) compiled into `ctrl/static/`
 
+![Backstop Overview](assets/landing-preview.png)
+
+---
+
+## Judge Quickstart (60-Second Walkthrough)
+
+No login, wallet, or local install required — open **https://backstop-ctrl-b6zs2.sprites.app**:
+
+1. **Glance at the Overview (`/`):** Compare `tar -tzf → exit code 0 (OK)` against Backstop's real `SILENT_ROT` diff hydrated live from `/api/runs`, then click through the 4-stage architecture walkthrough (`Catch Silent Data Loss`, `Two-Sprite Privilege Boundary`, `Append-Only Box Proofs`, `Checkpoint Reboot Reset`).
+2. **Run a live drill (`/console`):** Click **Open Console** (keyboard shortcut `C`; `/desk` redirects here), pick a scenario below, and press **Run Restore Drill**. Watch all 6 live SSE stages stream as `backstop-drill` unpacks the archive, runs `python3 -I` under canary traps, checks Pinecone, and reboots to clean checkpoint `v9` (~4.5s–31s; concurrent judges queue cleanly over SSE with a `55s` wait window):
+   - **`life-ledger-w2` (`Silent Rot`):** Valid `.tar.gz`, `tar -tzf` exits `0`, SQLite `integrity_check = ok` — Backstop catches `expenses: 510 → 194 (-62.0%)` and missing `receipts/`.
+   - **`notes-vault` (`Corrupt ZIP`):** Catches CRC / `zlib` corruption before script execution.
+   - **`plugin-backup` (`Zip-Slip`):** Blocks `../../.bashrc` traversal and returns `QUARANTINED`.
+   - **`canary-trap` (`Red-Team`):** Runs a script that touches a decoy credential file and triggers `QUARANTINED`.
+   - Click any of the 4 Inspector tabs (`Diff & Verdict`, `Files & SQLite`, `Verification Script`, `Proof & Trace`) to inspect non-zero extracted file sizes, SQLite row counts, generated Python, and the full proof certificate.
+3. **Test your own archive (`Upload Archive`, shortcut `U`):** Drop any `.zip`, `.tar.gz`, `.tgz`, or `.tar` up to `5 MiB` (or download our sample `w1`/`w2` files right on the page). On a healthy `VERIFIED` upload, click **Pin as v1 Baseline**, then drop a modified `v2` archive to catch silent row or folder drops live. Public uploads stay sandboxed to `backstop-drill` (rate-limited at `8/min` per client IP via `Fly-Client-IP` / `X-Forwarded-For`, zero Box writes, zero Meta Muse spend, zero SQLite/Pinecone writes).
+4. **Inspect persisted Box proofs:** Scroll to **Verified Box Run Ledger** at the bottom of `/console` to open any of the 5 real Box + Pinecone + Meta Muse runs and download `proof.json` or `proof.md`. *(Full Box Inbox sync via `POST /api/owner/sync` stays passphrase-gated with constant-time `hmac.compare_digest` and returns HTTP `401`.)*
+
 ---
 
 ## Why This Exists
@@ -14,19 +32,6 @@
 Standard `tar -tzf` exits `0` on silently truncated backups. A `.tar.gz` or `.zip` can extract cleanly and even pass `sqlite3 PRAGMA integrity_check = ok` while quietly missing 62% of a table or an entire folder.
 
 **Backstop** pulls backups from `Backstop/Inbox` on Box, restores them inside a separate egress-locked, zero-key Fly.io Sprite (`backstop-drill`), looks up prior verified structural baselines in Pinecone, runs a Meta Muse–generated Python verification script under decoy credential canaries, assigns a deterministic verdict in `ctrl/policy.py`, uploads append-only proof certificates (`.json` + `.md`) to `Backstop/Proofs` on Box, and restores `backstop-drill` to clean checkpoint `v9`.
-
----
-
-## Live Public Demo vs. Owner Sync
-
-Open https://backstop-ctrl-b6zs2.sprites.app:
-
-1. **Overview Landing Page (`/`):** Shows the real `tar -tzf → exit 0` vs. Backstop `SILENT_ROT` contrast hydrated live from `/api/runs`, an interactive 4-stage 2-Sprite architecture walkthrough, a direct drag-and-drop backup tester, downloadable sample archives (`GET /api/samples/<name>`), a live recorded activity strip, and a subtle drifting `<canvas>` dot-matrix background.
-2. **Backstop Console (`/console`, `/desk` aliased):**
-   - **Built-in Drills (`GET /api/fire-drill/stream?scenario=<key>`):** Streams all 6 stages over SSE against `backstop-drill`, real read-only Pinecone search against `backstop-baselines`, `python3 -I` script execution with decoy canary checks, and a real checkpoint `v9` restore (~4.5s–31s depending on Fly Sprite checkpoint reboot; if Pinecone errors or times out at `6s`, the UI surfaces `warn` instead of disguising a `local-db` fallback as `ok`). Concurrent requests queue cleanly over SSE (`event: queued`, `55s` wait window) rather than hitting a raw `429` (unless `?no_wait=1` is passed or the queue is full).
-   - **Upload Your Own Archive (`POST /api/fire-drill/upload`):** Drop any `.zip`, `.tar.gz`, `.tgz`, or `.tar` up to `5 MiB` (rate-limited at `8/min` per client IP via `Fly-Client-IP` / `X-Forwarded-For`, zero Box uploads, zero Meta Muse spend, zero SQLite/Pinecone writes). Pin a healthy `v1` upload as a client-side **Session Baseline** and drop a newer or tampered `v2` to watch Backstop catch silent row or folder drops live.
-   - **Unpacked Files, SQLite & Downloadable Proofs:** Built with `shadcn/ui` dark-zinc components, Radix UI primitives, `lucide-react` icons, and loading `<Skeleton>` states — every run exposes the 4-tab Forensic Inspector (`Diff & Verdict`, `Files & SQLite`, `Verification Script`, `Proof & Trace`) with downloadable `.backstop-proof.json` and `.backstop-proof.md` certificates.
-3. **Owner Sync (passphrase-gated):** `POST /api/owner/sync` checks `X-Owner-Passphrase` against `BACKSTOP_OWNER_PASSWORD` (constant-time `hmac.compare_digest`, returns HTTP `401` when absent or wrong) to run live Box Inbox syncs with Meta Muse codegen and Box Proof uploads.
 
 ---
 
@@ -81,7 +86,7 @@ Live public SSE Fire Drill verified on `https://backstop-ctrl-b6zs2.sprites.app/
 Zero external Python runtime dependencies on either Sprite (runs on local Python `3.9.6` and Sprite Python `3.13.17`):
 
 - `ctrl/` (`2625` lines Python): `web.py` (`815` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
-- `frontend/`: React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) source compiling into `ctrl/static/` (`index.html` `884 B`, `app.css` `37667 B`, `app.js` `406913 B`, gzipped `133.9 kB` total) · `assets/icon.svg` (`496 B`)
+- `frontend/`: React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) source compiling into `ctrl/static/` (`index.html` `884 B`, `app.css` `37800 B`, `app.js` `406961 B`, gzipped `133.9 kB` total) · `assets/icon.svg` (`496 B`) · `assets/landing-preview.png` (`257 KB`)
 - `drill/` (`736` lines Python): `worker.py` (`683` lines), `protocol.py` (`53` lines)
 - `samples/make_samples.py` (`243` lines Python): deterministic fixture generator
 - `scripts/`: `hour0_probe.py` (`475` lines Python), `deploy.sh`
