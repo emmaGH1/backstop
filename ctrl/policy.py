@@ -165,6 +165,8 @@ def evaluate_policy(
     if baseline_snapshot:
         if baseline_snapshot.get("pinecone_record_id"):
             reasons.append("No structural or row-count regressions vs. Pinecone baseline")
+        elif baseline_snapshot.get("baseline_origin") == "session_baseline":
+            reasons.append("No structural or row-count regressions vs. pinned session baseline")
         else:
             reasons.append("No structural or row-count regressions vs. local verified baseline")
     return {

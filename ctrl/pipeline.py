@@ -57,6 +57,7 @@ def run_audit_pipeline(
     simulate_canary_attack: bool = False,
     persist_db: bool = True,
     db_path: Path = DEFAULT_DB_PATH,
+    custom_baseline_snapshot: Optional[dict[str, Any]] = None,
     on_step: Optional[StepCallback] = None,
 ) -> dict[str, Any]:
     """Run all 6 stages: ingest -> unpack -> pinecone_lookup -> agent_verify -> policy_and_proof -> checkpoint_reset."""
@@ -99,40 +100,63 @@ def run_audit_pipeline(
             unpack_ms,
         )
 
-    # 3. Pinecone baseline lookup (read-only)
+    # 3. Baseline lookup (pinned session baseline, upload skip, or Pinecone read-only + local fallback)
     t0 = time.monotonic()
     prelim_snapshot = extract_baseline_snapshot(unpack_report)
     baseline_snapshot: Optional[dict[str, Any]] = None
     pinecone_hits: list[dict[str, Any]] = []
     pinecone_error: Optional[str] = None
-    if pinecone_client is not None:
-        try:
-            baseline_snapshot, pinecone_hits = pinecone_client.search_baseline(
-                series,
-                prelim_snapshot["summary_text"],
-                attempts=5 if mode == "box_sync" else 2,
-            )
-        except Exception as exc:
-            pinecone_error = str(exc)
-    baseline_source = "pinecone" if (baseline_snapshot and baseline_snapshot.get("pinecone_record_id")) else "none"
-    if baseline_snapshot is None and db_path.exists():
-        local_base = get_latest_verified_baseline(series, db_path=db_path)
-        if local_base and local_base.get("archive_sha256") != archive_sha256:
-            baseline_snapshot = local_base
-            baseline_source = "local_db_fallback"
-    pc_ms = round((time.monotonic() - t0) * 1000)
-    if baseline_source == "pinecone" and baseline_snapshot is not None:
-        src = baseline_snapshot.get("pinecone_record_id")
-        score = baseline_snapshot.get("pinecone_score")
-        score_txt = f" (score {score})" if score is not None else ""
-        step("pinecone_lookup", "ok", f"Matched Pinecone baseline {src}{score_txt}", pc_ms, {"hits": pinecone_hits[:3], "source": baseline_source})
-    elif baseline_source == "local_db_fallback":
-        reason = f"Pinecone error: {pinecone_error[:100]}; " if pinecone_error else "Pinecone returned no match; "
-        step("pinecone_lookup", "warn", f"{reason}used local-db fallback baseline", pc_ms, {"source": baseline_source, "error": pinecone_error})
-    elif pinecone_error:
-        step("pinecone_lookup", "warn", f"Pinecone lookup failed: {pinecone_error[:120]}", pc_ms, {"source": baseline_source, "error": pinecone_error})
+    if custom_baseline_snapshot is not None:
+        baseline_snapshot = dict(custom_baseline_snapshot)
+        baseline_snapshot["baseline_origin"] = "session_baseline"
+        baseline_source = "session_baseline"
+        pc_ms = round((time.monotonic() - t0) * 1000)
+        step(
+            "pinecone_lookup",
+            "ok",
+            f"Using pinned session baseline ({baseline_snapshot.get('archive_name') or 'previous upload'})",
+            pc_ms,
+            {"source": "session_baseline"},
+        )
+    elif mode == "upload":
+        baseline_source = "none"
+        pc_ms = round((time.monotonic() - t0) * 1000)
+        step(
+            "pinecone_lookup",
+            "info",
+            "First uploaded version — pin as session baseline to compare against a v2 upload",
+            pc_ms,
+            {"source": "none"},
+        )
     else:
-        step("pinecone_lookup", "info", f"No prior verified baseline for series '{series}' yet", pc_ms, {"source": baseline_source})
+        if pinecone_client is not None:
+            try:
+                baseline_snapshot, pinecone_hits = pinecone_client.search_baseline(
+                    series,
+                    prelim_snapshot["summary_text"],
+                    attempts=5 if mode == "box_sync" else 2,
+                )
+            except Exception as exc:
+                pinecone_error = str(exc)
+        baseline_source = "pinecone" if (baseline_snapshot and baseline_snapshot.get("pinecone_record_id")) else "none"
+        if baseline_snapshot is None and db_path.exists():
+            local_base = get_latest_verified_baseline(series, db_path=db_path)
+            if local_base and local_base.get("archive_sha256") != archive_sha256:
+                baseline_snapshot = local_base
+                baseline_source = "local_db_fallback"
+        pc_ms = round((time.monotonic() - t0) * 1000)
+        if baseline_source == "pinecone" and baseline_snapshot is not None:
+            src = baseline_snapshot.get("pinecone_record_id")
+            score = baseline_snapshot.get("pinecone_score")
+            score_txt = f" (score {score})" if score is not None else ""
+            step("pinecone_lookup", "ok", f"Matched Pinecone baseline {src}{score_txt}", pc_ms, {"hits": pinecone_hits[:3], "source": baseline_source})
+        elif baseline_source == "local_db_fallback":
+            reason = f"Pinecone error: {pinecone_error[:100]}; " if pinecone_error else "Pinecone returned no match; "
+            step("pinecone_lookup", "warn", f"{reason}used local-db fallback baseline", pc_ms, {"source": baseline_source, "error": pinecone_error})
+        elif pinecone_error:
+            step("pinecone_lookup", "warn", f"Pinecone lookup failed: {pinecone_error[:120]}", pc_ms, {"source": baseline_source, "error": pinecone_error})
+        else:
+            step("pinecone_lookup", "info", f"No prior verified baseline for series '{series}' yet", pc_ms, {"source": baseline_source})
 
     # 4. Agent verification codegen (Meta Muse in box_sync) + isolated execution on backstop-drill
     t0 = time.monotonic()
@@ -213,6 +237,7 @@ def run_audit_pipeline(
         "reasons": decision["reasons"],
         "structural_diff": decision["structural_diff"],
         "snapshot": decision["snapshot"],
+        "unpacked_files": (unpack_report.get("files") or [])[:120],
         "sqlite_reports": unpack_report.get("sqlite_reports") or [],
         "security_alarms": decision["alarms"],
         "box_source_file_id": box_source_file_id,

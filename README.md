@@ -21,8 +21,11 @@ Standard `tar -tzf` exits `0` on silently truncated backups. A `.tar.gz` or `.zi
 
 Open https://backstop-ctrl-b6zs2.sprites.app:
 
-1. **Recorded Box Runs (loaded immediately):** Shows the 5 real Box + Pinecone + Meta Muse runs stored in `data/backstop.db`, including real Box source/proof file IDs, generated Python scripts, execution stdout, and checkpoint reboot `boot_id` transitions.
-2. **Run Live Fire Drill (zero login):** Streams all 6 stages over SSE (`GET /api/fire-drill/stream?scenario=<key>`) against the real `backstop-drill` Sprite, real read-only Pinecone baseline search against `backstop-baselines`, `python3 -I` script execution with decoy canary checks, and a real checkpoint `v9` restore (~4.5s–13.6s warm, depending on VM reboot poll cycle; if a Pinecone call ever errors or times out at `6s`, the UI surfaces `warn` instead of disguising a `local-db` fallback as `ok`). It intentionally skips Box uploads and Meta Muse codegen so public visitors cannot clutter Box or spend owner inference credits.
+1. **Overview Landing Page (`/`):** Shows the real `tar -tzf → exit 0` vs. Backstop `SILENT_ROT` contrast hydrated live from `/api/runs`, an interactive 4-stage 2-Sprite architecture walkthrough, a direct drag-and-drop backup tester, downloadable sample archives (`GET /api/samples/<name>`), and real recorded totals.
+2. **Unified Proof Desk (`/desk`):**
+   - **Built-in Drills (`GET /api/fire-drill/stream?scenario=<key>`):** Streams all 6 stages over SSE against `backstop-drill`, real read-only Pinecone search against `backstop-baselines`, `python3 -I` script execution with decoy canary checks, and a real checkpoint `v9` restore (~4.5s–13.6s warm; if Pinecone errors or times out at `6s`, the UI surfaces `warn` instead of disguising a `local-db` fallback as `ok`). Concurrent requests queue cleanly over SSE (`event: queued`) rather than hitting a raw `429` (unless `?no_wait=1` is passed or the queue is full).
+   - **Upload Your Own Archive (`POST /api/fire-drill/upload`):** Drop any `.zip`, `.tar.gz`, `.tgz`, or `.tar` up to `5 MiB` (rate-limited at `8/min` per IP, zero Box uploads, zero Meta Muse spend, zero SQLite/Pinecone writes). Pin a healthy `v1` upload as a client-side **Session Baseline** and drop a newer or tampered `v2` to watch Backstop catch silent row or folder drops live.
+   - **Unpacked Files, SQLite & Downloadable Proofs:** Every run — stored Box runs, live Fire Drills, and user uploads — exposes the 4-tab Forensic Inspector (`Diff & Verdict`, `Files & SQLite`, `Verification Script`, `Proof & Trace`) with downloadable `.backstop-proof.json` and `.backstop-proof.md` certificates.
 3. **Owner Sync (passphrase-gated):** `POST /api/owner/sync` checks `X-Owner-Passphrase` against `BACKSTOP_OWNER_PASSWORD` (constant-time `hmac.compare_digest`, returns HTTP `401` when absent or wrong) to run live Box Inbox syncs with Meta Muse codegen and Box Proof uploads.
 
 ---
@@ -77,12 +80,12 @@ Live public SSE Fire Drill verified on `https://backstop-ctrl-b6zs2.sprites.app/
 
 Zero external Python or frontend runtime dependencies (runs on local Python `3.9.6` and Sprite Python `3.13.17`):
 
-- `ctrl/` (`2290` lines Python): `web.py`, `pipeline.py`, `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
-- `ctrl/static/` (`50745` bytes total): `index.html` (`12475 B`), `app.css` (`15280 B`), `app.js` (`22990 B`)
+- `ctrl/` (`2601` lines Python): `web.py` (`792` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
+- `ctrl/static/` (`105207` bytes total): `index.html` (`25371 B`), `app.css` (`31113 B`), `app.js` (`48723 B`) · `assets/icon.svg` (`493 B`)
 - `drill/` (`736` lines Python): `worker.py` (`683` lines), `protocol.py` (`53` lines)
 - `samples/make_samples.py` (`243` lines Python): deterministic fixture generator
 - `scripts/`: `hour0_probe.py` (`475` lines Python), `deploy.sh`
-- `tests/` (`692` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`17/17` tests passing** (`python3 -m unittest discover -s tests -v`)
+- `tests/` (`856` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`21/21` tests passing** (`python3 -m unittest discover -s tests -v`)
 
 ---
 
@@ -95,7 +98,7 @@ python3 samples/make_samples.py --out samples/out
 # Confirm standard tar misses silent rot (exits 0)
 tar -tzf samples/out/life-ledger-w2-silent-rot.tar.gz
 
-# Run all 17 unit, pipeline, web/SSE, anti-slop, and Ruler Sabotage tests
+# Run all 21 unit, pipeline, web/SSE, upload/diff, queue, anti-slop, and Ruler Sabotage tests
 python3 -m unittest discover -s tests -v
 ```
 
@@ -125,7 +128,7 @@ python3 -m ctrl.cli list-runs
 
 ## Known Limits
 
-- Supports `.tar.gz`, `.tgz`, `.tar`, and `.zip` up to `25 MiB` compressed (`50 MiB` unpacked, `500` files); inspects SQLite databases read-only (`PRAGMA integrity_check` + row counts) and does not run a Postgres daemon inside `backstop-drill`.
+- Supports `.tar.gz`, `.tgz`, `.tar`, and `.zip` up to `25 MiB` compressed via Box sync (`5 MiB` cap for public browser uploads via `POST /api/fire-drill/upload`, `50 MiB` unpacked, `500` files); inspects SQLite databases read-only (`PRAGMA integrity_check` + row counts) and does not run a Postgres daemon inside `backstop-drill`.
 - This Fly.io personal org runs **Sprites 1** (gateway URLs at `https://api.sprites.dev/v1/gateway/...`), so `backstop-ctrl` reaches `backstop-drill` over its URL protected by constant-time `X-Backstop-Drill-Key` verification instead of Sprites 2 internal DNS.
 - Public Fire Drills skip Meta Muse codegen and Box uploads to prevent public credit burn and append-only Box clutter; full Meta Muse + Box Proof runs execute via `ctrl.cli sync-box` or passphrase-gated Owner Sync.
 - `python3 -I` script execution relies on the `backstop-drill` microVM boundary, host-enforced `deny *` egress, decoy credential canaries, and checkpoint restore rather than nested Linux user namespaces (`bwrap`).

@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hmac
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -30,6 +33,71 @@ _ALLOWED_STATIC = {
     "app.css": "text/css; charset=utf-8",
     "app.js": "application/javascript; charset=utf-8",
 }
+
+MAX_UPLOAD_ARCHIVE_BYTES = 5 * 1024 * 1024
+MAX_UPLOAD_REQUEST_BYTES = 8 * 1024 * 1024
+UPLOAD_ALLOWED_EXTS = (".zip", ".tar.gz", ".tgz", ".tar")
+MAX_QUEUED_DRILLS = 2
+UPLOAD_RATE_WINDOW_S = 60.0
+UPLOAD_RATE_MAX = 8
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def sanitize_upload_name(raw_name: Any) -> Optional[str]:
+    """Return safe archive basename with an allowed extension, or None if invalid."""
+    if not isinstance(raw_name, str):
+        return None
+    name = _CONTROL_CHARS_RE.sub("", raw_name).strip()
+    name = name.replace("\\", "/").rsplit("/", 1)[-1]
+    name = name.replace('"', "").replace("'", "").strip()
+    if not name or len(name) > 120 or ".." in name or name.startswith("."):
+        return None
+    lower = name.lower()
+    if not any(lower.endswith(ext) for ext in UPLOAD_ALLOWED_EXTS):
+        return None
+    return name
+
+
+def sanitize_session_baseline(raw: Any) -> Optional[dict[str, Any]]:
+    """Validate client-pinned session baseline snapshot before passing to policy diff."""
+    if not isinstance(raw, dict):
+        return None
+    raw_tables = raw.get("tables")
+    tables: dict[str, int] = {}
+    if isinstance(raw_tables, dict):
+        for idx, (k, v) in enumerate(raw_tables.items()):
+            if idx >= 200:
+                break
+            key = _CONTROL_CHARS_RE.sub("", str(k)).strip()[:160]
+            if not key:
+                continue
+            try:
+                cnt = max(0, int(v))
+            except (TypeError, ValueError):
+                continue
+            tables[key] = cnt
+    raw_folders = raw.get("folders")
+    folders: list[str] = []
+    if isinstance(raw_folders, list):
+        for item in raw_folders[:200]:
+            f = _CONTROL_CHARS_RE.sub("", str(item)).strip()[:160]
+            if f:
+                folders.append(f)
+    try:
+        file_count = max(0, int(raw.get("file_count", 0)))
+    except (TypeError, ValueError):
+        file_count = 0
+    archive_name = _CONTROL_CHARS_RE.sub("", str(raw.get("archive_name") or "previous-upload")).strip()[:120]
+    backup_series = _CONTROL_CHARS_RE.sub("", str(raw.get("backup_series") or "uploaded")).strip()[:80]
+    return {
+        "archive_name": archive_name or "previous-upload",
+        "backup_series": backup_series or "uploaded",
+        "file_count": file_count,
+        "folders": folders,
+        "tables": tables,
+        "total_rows": sum(tables.values()),
+        "baseline_origin": "session_baseline",
+    }
 
 SCENARIOS: dict[str, dict[str, Any]] = {
     "healthy": {
@@ -89,6 +157,7 @@ def _compact_run(run: dict[str, Any]) -> dict[str, Any]:
         "reasons": run.get("reasons") or [],
         "structural_diff": run.get("structural_diff") or {},
         "snapshot": run.get("snapshot") or {},
+        "unpacked_files": (run.get("unpacked_files") or [])[:120],
         "sqlite_reports": run.get("sqlite_reports") or [],
         "security_alarms": run.get("security_alarms") or [],
         "box_source_file_id": run.get("box_source_file_id"),
@@ -114,6 +183,7 @@ def _compact_run(run: dict[str, Any]) -> dict[str, Any]:
         "drill_reset": run.get("drill_reset") or {},
         "steps": run.get("steps") or [],
         "proof_certificate": run.get("proof_certificate") or {},
+        "proof_markdown": run.get("proof_markdown") or "",
         "proof_error": run.get("proof_error"),
     }
 
@@ -146,10 +216,25 @@ class BackstopWebServer(ThreadingHTTPServer):
         self.connectors_meta = connectors_meta if connectors_meta is not None else []
         self.box_root_name = box_root_name
         self.drill_lock = threading.Lock()
+        self._queue_lock = threading.Lock()
+        self._queue_depth = 0
+        self._active_drill: Optional[dict[str, Any]] = None
+        self._upload_hits: dict[str, list[float]] = {}
         self._health_cache: tuple[float, dict[str, Any]] = (0.0, {})
         self._health_lock = threading.Lock()
         self.samples = generate_samples(self.samples_dir)
         super().__init__(server_address, BackstopRequestHandler)
+
+    def check_upload_rate(self, client_ip: str) -> bool:
+        now = time.monotonic()
+        with self._queue_lock:
+            hits = [t for t in self._upload_hits.get(client_ip, []) if (now - t) < UPLOAD_RATE_WINDOW_S]
+            if len(hits) >= UPLOAD_RATE_MAX:
+                self._upload_hits[client_ip] = hits
+                return False
+            hits.append(now)
+            self._upload_hits[client_ip] = hits
+            return True
 
     def invalidate_drill_health(self) -> None:
         with self._health_lock:
@@ -220,11 +305,19 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
         }
         probe = get_meta("box_append_only_probe", db_path=self.server.db_path)
         probe_val = (probe or {}).get("value") or {}
+        with self.server._queue_lock:
+            active_drill = dict(self.server._active_drill) if self.server._active_drill else None
+            queue_depth = self.server._queue_depth
         payload = {
             "ok": True,
             "ctrl_env_secrets": len(audit_env_secrets()),
             "connectors": self.server.connectors_meta,
             "drill": self.server.cached_drill_health(),
+            "drill_busy": active_drill is not None,
+            "drill_queue_depth": queue_depth,
+            "drill_active_archive": (active_drill or {}).get("archive_name"),
+            "upload_max_bytes": MAX_UPLOAD_ARCHIVE_BYTES,
+            "downloadable_samples": sorted(self.server.samples.keys()),
             "counts": counts,
             "box_append_only_http": probe_val.get("delete_status"),
             "box_append_only_enforced": probe_val.get("append_only_enforced"),
@@ -236,25 +329,105 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
         }
         self._send_json(200, payload)
 
+    def _begin_sse_headers(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+    def _acquire_drill_slot_sse(self, archive_name: str, mode: str, no_wait: bool = False) -> bool:
+        """Acquire drill lock immediately or queue cleanly over SSE."""
+        if self.server.drill_lock.acquire(blocking=False):
+            with self.server._queue_lock:
+                self.server._active_drill = {"archive_name": archive_name, "mode": mode}
+            self._begin_sse_headers()
+            return True
+
+        busy_response = None
+        with self.server._queue_lock:
+            active_name = (self.server._active_drill or {}).get("archive_name")
+            if no_wait or self.server._queue_depth >= MAX_QUEUED_DRILLS:
+                busy_response = {
+                    "error": "Backstop drill Sprite is busy; retry in a few seconds.",
+                    "busy": True,
+                    "retry_after_s": 5,
+                    "active_archive": active_name,
+                }
+            else:
+                self.server._queue_depth += 1
+                position = self.server._queue_depth
+
+        if busy_response is not None:
+            self._send_json(429, busy_response)
+            return False
+
+        self._begin_sse_headers()
+        deadline = time.monotonic() + 25.0
+        acquired = False
+        try:
+            self._send_sse(
+                "queued",
+                {
+                    "position": position,
+                    "active_archive": active_name,
+                    "message": "Another restore drill is wiping backstop-drill — yours starts automatically next.",
+                },
+            )
+            while time.monotonic() < deadline:
+                if self.server.drill_lock.acquire(timeout=1.5):
+                    acquired = True
+                    break
+                with self.server._queue_lock:
+                    active_name = (self.server._active_drill or {}).get("archive_name")
+                self._send_sse(
+                    "queued",
+                    {
+                        "position": position,
+                        "active_archive": active_name,
+                        "message": "Waiting for backstop-drill checkpoint wipe to finish…",
+                    },
+                )
+        except BrokenPipeError:
+            if acquired:
+                self.server.drill_lock.release()
+                acquired = False
+        finally:
+            with self.server._queue_lock:
+                self.server._queue_depth = max(0, self.server._queue_depth - 1)
+                if acquired:
+                    self.server._active_drill = {"archive_name": archive_name, "mode": mode}
+
+        if not acquired:
+            try:
+                self._send_sse(
+                    "error",
+                    {"error": "Timed out waiting for backstop-drill to finish; please retry in a few seconds."},
+                )
+            except Exception:
+                pass
+            return False
+        return True
+
+    def _release_drill_slot(self) -> None:
+        with self.server._queue_lock:
+            self.server._active_drill = None
+        self.server.invalidate_drill_health()
+        self.server.drill_lock.release()
+
     def _handle_fire_drill(self, query: dict[str, list[str]]) -> None:
         scenario_key = (query.get("scenario") or ["silent_rot"])[0].strip().lower()
         spec = SCENARIOS.get(scenario_key)
         if not spec:
             self._send_json(400, {"error": f"Unknown scenario: {scenario_key}"})
             return
-        if not self.server.drill_lock.acquire(blocking=False):
-            self._send_json(429, {"error": "A live fire drill is already running on backstop-drill; retry in a few seconds."})
+        no_wait = (query.get("no_wait") or ["0"])[0] == "1"
+        archive_name = spec["file"]
+        if not self._acquire_drill_slot_sse(archive_name, "fire_drill", no_wait=no_wait):
             return
 
         try:
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("Connection", "close")
-            self.send_header("X-Accel-Buffering", "no")
-            self.end_headers()
-
-            archive_name = spec["file"]
             archive_path = self.server.samples[archive_name]
             archive_bytes = archive_path.read_bytes()
 
@@ -286,12 +459,103 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             except Exception:
                 pass
         finally:
-            self.server.invalidate_drill_health()
-            self.server.drill_lock.release()
+            self._release_drill_slot()
+
+    def _handle_upload_drill(self) -> None:
+        raw_len = self.headers.get("Content-Length", "").strip()
+        try:
+            length = int(raw_len)
+        except ValueError:
+            self._send_json(400, {"error": "Missing or invalid Content-Length header."})
+            return
+        if length <= 0:
+            self._send_json(400, {"error": "Request body is empty."})
+            return
+        if length > MAX_UPLOAD_REQUEST_BYTES:
+            self._send_json(413, {"error": f"Upload request exceeds {MAX_UPLOAD_ARCHIVE_BYTES // (1024 * 1024)} MiB archive limit."})
+            return
+
+        client_ip = self.client_address[0] if self.client_address else "unknown"
+        if not self.server.check_upload_rate(client_ip):
+            self._send_json(429, {"error": "Upload rate limit reached; wait a minute before testing another archive."})
+            return
+
+        try:
+            raw = self.rfile.read(length)
+            body = json.loads(raw.decode("utf-8"))
+        except Exception:
+            self._send_json(400, {"error": "Invalid JSON upload payload."})
+            return
+
+        if not isinstance(body, dict):
+            self._send_json(400, {"error": "Upload payload must be a JSON object."})
+            return
+
+        archive_name = sanitize_upload_name(body.get("archive_name"))
+        if not archive_name:
+            self._send_json(400, {"error": "Unsupported filename or extension. Allowed: .zip, .tar.gz, .tgz, .tar"})
+            return
+
+        b64_payload = body.get("archive_base64")
+        if not isinstance(b64_payload, str) or not b64_payload.strip():
+            self._send_json(400, {"error": "Missing archive_base64 content."})
+            return
+
+        try:
+            archive_bytes = base64.b64decode(b64_payload, validate=True)
+        except (binascii.Error, ValueError):
+            self._send_json(400, {"error": "archive_base64 is not valid base64."})
+            return
+
+        if not archive_bytes:
+            self._send_json(400, {"error": "Uploaded archive is empty."})
+            return
+        if len(archive_bytes) > MAX_UPLOAD_ARCHIVE_BYTES:
+            self._send_json(
+                413,
+                {"error": f"Uploaded archive ({len(archive_bytes)} B) exceeds {MAX_UPLOAD_ARCHIVE_BYTES // (1024 * 1024)} MiB cap."},
+            )
+            return
+
+        baseline_snapshot = sanitize_session_baseline(body.get("baseline_snapshot"))
+        no_wait = bool(body.get("no_wait", False))
+        if not self._acquire_drill_slot_sse(archive_name, "upload", no_wait=no_wait):
+            return
+
+        try:
+            def emit_step(evt: dict[str, Any]) -> None:
+                self._send_sse("step", evt)
+
+            run_record = run_audit_pipeline(
+                archive_name=archive_name,
+                archive_bytes=archive_bytes,
+                drill_client=self.server.drill_client,
+                box_client=None,
+                pinecone_client=None,
+                llm_client=None,
+                mode="upload",
+                use_checkpoint=bool(self.server.checkpoint_id),
+                checkpoint_id=self.server.checkpoint_id,
+                persist_db=False,
+                db_path=self.server.db_path,
+                custom_baseline_snapshot=baseline_snapshot,
+                on_step=emit_step,
+            )
+            self._send_sse("result", _compact_run(run_record))
+            self._send_sse("done", {"ok": True})
+        except BrokenPipeError:
+            pass
+        except Exception as exc:
+            try:
+                self._send_sse("error", {"error": str(exc)})
+            except Exception:
+                pass
+        finally:
+            self._release_drill_slot()
 
     def do_HEAD(self) -> None:  # noqa: N802
         path = urllib.parse.urlparse(self.path).path
-        if path in ("/", "/index.html"):
+        if path in ("/", "/index.html", "/desk"):
             size = (STATIC_DIR / "index.html").stat().st_size
             self._send_head(200, "text/html; charset=utf-8", size)
             return
@@ -327,9 +591,24 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             self._send_bytes(200, "image/svg+xml", FAVICON_PATH.read_bytes())
             return
 
-        if path == "/" or path == "/index.html":
+        if path in ("/", "/index.html", "/desk"):
             index_file = STATIC_DIR / "index.html"
             self._send_bytes(200, "text/html; charset=utf-8", index_file.read_bytes())
+            return
+
+        if path.startswith("/api/samples/"):
+            fname = urllib.parse.unquote(path[len("/api/samples/") :])
+            if fname in self.server.samples:
+                sample_path = self.server.samples[fname]
+                if sample_path.exists():
+                    self._send_bytes(
+                        200,
+                        "application/octet-stream",
+                        sample_path.read_bytes(),
+                        extra_headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+                    )
+                    return
+            self._send_json(404, {"error": "sample_not_found"})
             return
 
         if path.startswith("/static/"):
@@ -380,6 +659,9 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = urllib.parse.urlparse(self.path).path
+        if path == "/api/fire-drill/upload":
+            self._handle_upload_drill()
+            return
         if path != "/api/owner/sync":
             self._send_json(404, {"error": "not_found"})
             return
@@ -397,6 +679,9 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
         if not self.server.drill_lock.acquire(blocking=False):
             self._send_json(429, {"error": "Drill Sprite busy; retry shortly."})
             return
+
+        with self.server._queue_lock:
+            self.server._active_drill = {"archive_name": "owner-sync", "mode": "box_sync"}
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -433,8 +718,7 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             self._send_json(500, {"error": str(exc)})
         finally:
-            self.server.invalidate_drill_health()
-            self.server.drill_lock.release()
+            self._release_drill_slot()
 
 
 def _build_live_server(args: argparse.Namespace) -> BackstopWebServer:

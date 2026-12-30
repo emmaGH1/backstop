@@ -1,17 +1,22 @@
-"""Slice 3 tests: Daylight Audit UI tokens, anti-slop ban, API routes, SSE drills, auth gate."""
+"""Slice 3 tests: Matte Drafting Slate UI tokens, anti-slop ban, /desk route, uploads, 2-version diff, samples, and queue."""
 from __future__ import annotations
 
+import base64
+import io
 import json
+import sqlite3
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from ctrl.db import save_run
 from ctrl.drill_client import DrillClient
-from ctrl.web import BackstopWebServer
+from ctrl.web import MAX_UPLOAD_ARCHIVE_BYTES, BackstopWebServer
 from drill.worker import DrillHTTPServer
 from samples.make_samples import generate_samples
 
@@ -27,6 +32,7 @@ BANNED_HYPE = (
     "supercharge",
     "reimagine",
 )
+BANNED_PURPLE_HEXES = ("#7c3aed", "#8b5cf6", "#6366f1")
 
 
 def _parse_sse(raw: str) -> list[tuple[str, dict]]:
@@ -42,6 +48,26 @@ def _parse_sse(raw: str) -> list[tuple[str, dict]]:
         if data_line:
             events.append((ev, json.loads(data_line)))
     return events
+
+
+def _make_sqlite_zip(row_count: int) -> bytes:
+    with tempfile.TemporaryDirectory() as td:
+        db_file = Path(td) / "ledger.db"
+        conn = sqlite3.connect(str(db_file))
+        try:
+            conn.execute("CREATE TABLE entries (id INTEGER PRIMARY KEY, note TEXT)")
+            conn.executemany(
+                "INSERT INTO entries (note) VALUES (?)",
+                [(f"item-{i}",) for i in range(row_count)],
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.write(db_file, arcname="data/ledger.db")
+            zf.writestr("notes/readme.txt", f"rows={row_count}\n")
+        return buf.getvalue()
 
 
 class BackstopSlice3WebTests(unittest.TestCase):
@@ -101,10 +127,28 @@ class BackstopSlice3WebTests(unittest.TestCase):
         cls.drill_srv.server_close()
         cls._tmp.cleanup()
 
+    def _post_upload(self, payload: dict) -> tuple[int, str, str]:
+        req = urllib.request.Request(
+            f"{self.base}/api/fire-drill/upload",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.status, r.headers.get("Content-Type", ""), r.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.headers.get("Content-Type", ""), exc.read().decode("utf-8")
+
     def test_static_tokens_and_anti_slop_ban(self) -> None:
         with urllib.request.urlopen(f"{self.base}/", timeout=5) as r:
             self.assertEqual(r.status, 200)
             html = r.read().decode("utf-8")
+        with urllib.request.urlopen(f"{self.base}/desk", timeout=5) as r:
+            self.assertEqual(r.status, 200)
+        head_desk = urllib.request.Request(f"{self.base}/desk", method="HEAD")
+        with urllib.request.urlopen(head_desk, timeout=5) as r:
+            self.assertEqual(r.status, 200)
         with urllib.request.urlopen(f"{self.base}/static/app.css", timeout=5) as r:
             self.assertEqual(r.status, 200)
             css = r.read().decode("utf-8")
@@ -112,12 +156,15 @@ class BackstopSlice3WebTests(unittest.TestCase):
             self.assertEqual(r.status, 200)
             js = r.read().decode("utf-8")
 
-        self.assertIn("#F7F7F5", css)
-        self.assertIn("#1D4ED8", css)
+        self.assertIn("#15171C", css)
+        self.assertIn("#E5A93B", css)
+        self.assertIn("IBM Plex Sans", css)
         self.assertIn("tabular-nums", css)
         combined = (html + "\n" + css + "\n" + js).lower()
         for word in BANNED_HYPE:
             self.assertNotIn(word, combined, f"Banned hype word found: {word}")
+        for hex_code in BANNED_PURPLE_HEXES:
+            self.assertNotIn(hex_code, combined, f"Banned purple hex found: {hex_code}")
 
     def test_status_runs_and_proof_endpoints(self) -> None:
         with urllib.request.urlopen(f"{self.base}/api/status", timeout=5) as r:
@@ -126,6 +173,8 @@ class BackstopSlice3WebTests(unittest.TestCase):
         self.assertEqual(st["ctrl_env_secrets"], 0)
         self.assertTrue(st["drill"]["ok"])
         self.assertEqual(st["counts"]["total_runs"], 1)
+        self.assertEqual(st["upload_max_bytes"], MAX_UPLOAD_ARCHIVE_BYTES)
+        self.assertIn("life-ledger-w2-silent-rot.tar.gz", st["downloadable_samples"])
 
         with urllib.request.urlopen(f"{self.base}/api/runs", timeout=5) as r:
             runs = json.loads(r.read().decode("utf-8"))["runs"]
@@ -153,6 +202,8 @@ class BackstopSlice3WebTests(unittest.TestCase):
         )
         res = [d for ev, d in events if ev == "result"][0]
         self.assertEqual(res["verdict"], "SILENT_ROT")
+        self.assertTrue(res["unpacked_files"])
+        self.assertTrue(res["proof_markdown"])
         self.assertTrue(any(ev == "done" for ev, _ in events))
 
         with urllib.request.urlopen(f"{self.base}/api/fire-drill/stream?scenario=canary", timeout=20) as r:
@@ -160,6 +211,119 @@ class BackstopSlice3WebTests(unittest.TestCase):
         c_res = [d for ev, d in canary_events if ev == "result"][0]
         self.assertEqual(c_res["verdict"], "QUARANTINED")
         self.assertIn("CANARY_TOUCHED", [a["code"] for a in c_res["security_alarms"]])
+
+    def test_upload_valid_zip_and_two_version_session_diff(self) -> None:
+        v1_zip = _make_sqlite_zip(50)
+        status, ctype, raw = self._post_upload({
+            "archive_name": "my-vault-v1.zip",
+            "archive_base64": base64.b64encode(v1_zip).decode("ascii"),
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("text/event-stream", ctype)
+        v1_events = _parse_sse(raw)
+        v1_res = [d for ev, d in v1_events if ev == "result"][0]
+        self.assertEqual(v1_res["verdict"], "VERIFIED")
+        self.assertEqual(v1_res["mode"], "upload")
+        self.assertEqual(v1_res["baseline_source"], "none")
+        self.assertTrue(any(f["path"] == "data/ledger.db" for f in v1_res["unpacked_files"]))
+        self.assertEqual(v1_res["sqlite_reports"][0]["tables"]["entries"]["row_count"], 50)
+        self.assertIn("Backstop Restore Proof", v1_res["proof_markdown"])
+
+        # Confirm uploads do not pollute persisted SQLite ledger.
+        with urllib.request.urlopen(f"{self.base}/api/status", timeout=5) as r:
+            self.assertEqual(json.loads(r.read().decode("utf-8"))["counts"]["total_runs"], 1)
+
+        # Tampered v2 upload with 15 rows (-70%) compared against pinned v1 session baseline.
+        v2_zip = _make_sqlite_zip(15)
+        status2, _, raw2 = self._post_upload({
+            "archive_name": "my-vault-v2.zip",
+            "archive_base64": base64.b64encode(v2_zip).decode("ascii"),
+            "baseline_snapshot": v1_res["snapshot"],
+        })
+        self.assertEqual(status2, 200)
+        v2_res = [d for ev, d in _parse_sse(raw2) if ev == "result"][0]
+        self.assertEqual(v2_res["verdict"], "SILENT_ROT")
+        self.assertEqual(v2_res["baseline_source"], "session_baseline")
+        entry_diff = v2_res["structural_diff"]["table_diffs"]["data/ledger.db:entries"]
+        self.assertEqual(entry_diff["baseline"], 50)
+        self.assertEqual(entry_diff["current"], 15)
+        self.assertEqual(entry_diff["pct_change"], -70.0)
+        self.assertEqual(entry_diff["status"], "DROP")
+
+    def test_upload_validation_and_zipslip_quarantine(self) -> None:
+        # Unsupported extension -> 400
+        code_ext, _, _ = self._post_upload({
+            "archive_name": "bad-payload.exe",
+            "archive_base64": base64.b64encode(b"MZ").decode("ascii"),
+        })
+        self.assertEqual(code_ext, 400)
+
+        # Oversized (> 5 MiB) -> 413
+        oversized = b"x" * (MAX_UPLOAD_ARCHIVE_BYTES + 1)
+        code_big, _, _ = self._post_upload({
+            "archive_name": "huge.zip",
+            "archive_base64": base64.b64encode(oversized).decode("ascii"),
+        })
+        self.assertEqual(code_big, 413)
+
+        # Real zip-slip upload -> QUARANTINED
+        slip_bytes = self.samples["plugin-backup-zipslip.tar.gz"].read_bytes()
+        code_slip, _, raw_slip = self._post_upload({
+            "archive_name": "judge-zipslip.tar.gz",
+            "archive_base64": base64.b64encode(slip_bytes).decode("ascii"),
+        })
+        self.assertEqual(code_slip, 200)
+        slip_res = [d for ev, d in _parse_sse(raw_slip) if ev == "result"][0]
+        self.assertEqual(slip_res["verdict"], "QUARANTINED")
+        self.assertIn("ZIP_SLIP", [a["code"] for a in slip_res["security_alarms"]])
+
+    def test_sample_download_and_traversal_block(self) -> None:
+        sample_name = "life-ledger-w2-silent-rot.tar.gz"
+        expected = self.samples[sample_name].read_bytes()
+        with urllib.request.urlopen(f"{self.base}/api/samples/{sample_name}", timeout=5) as r:
+            self.assertEqual(r.status, 200)
+            self.assertIn("attachment", r.headers.get("Content-Disposition", ""))
+            self.assertEqual(r.read(), expected)
+
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(f"{self.base}/api/samples/..%2F..%2Fetc%2Fpasswd", timeout=5)
+        self.assertEqual(ctx.exception.code, 404)
+
+    def test_drill_busy_no_wait_and_queue(self) -> None:
+        self.assertTrue(self.web_srv.drill_lock.acquire(blocking=False))
+        with self.web_srv._queue_lock:
+            self.web_srv._active_drill = {"archive_name": "held-drill.tar.gz", "mode": "fire_drill"}
+        try:
+            # Explicit no_wait=1 gets 429 busy JSON
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(f"{self.base}/api/fire-drill/stream?scenario=healthy&no_wait=1", timeout=5)
+            self.assertEqual(ctx.exception.code, 429)
+            body = json.loads(ctx.exception.read().decode("utf-8"))
+            self.assertTrue(body["busy"])
+
+            # Release lock after 0.6s while a queued SSE request waits cleanly
+            def _release() -> None:
+                time.sleep(0.6)
+                with self.web_srv._queue_lock:
+                    self.web_srv._active_drill = None
+                self.web_srv.drill_lock.release()
+
+            t = threading.Thread(target=_release, daemon=True)
+            t.start()
+            with urllib.request.urlopen(f"{self.base}/api/fire-drill/stream?scenario=healthy", timeout=20) as r:
+                self.assertEqual(r.status, 200)
+                queued_raw = r.read().decode("utf-8")
+            t.join(timeout=5)
+        finally:
+            if self.web_srv.drill_lock.locked():
+                with self.web_srv._queue_lock:
+                    self.web_srv._active_drill = None
+                self.web_srv.drill_lock.release()
+
+        events = _parse_sse(queued_raw)
+        self.assertTrue(any(ev == "queued" for ev, _ in events), "Expected queued SSE event while lock held")
+        res = [d for ev, d in events if ev == "result"][0]
+        self.assertEqual(res["verdict"], "VERIFIED")
 
     def test_head_and_favicon_and_dynamic_append_only_probe(self) -> None:
         head_req = urllib.request.Request(f"{self.base}/", method="HEAD")
