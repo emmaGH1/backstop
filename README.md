@@ -5,7 +5,7 @@
 - **Live Public Demo:** https://backstop-ctrl-b6zs2.sprites.app *(no login required)*
 - **Source Code:** https://github.com/emmaGH1/backstop
 - **Built for:** Fly.io Hack-mas 2026 (`Dec 26, 2026 – Jan 1, 2027`)
-- **Stack:** Fly.io Sprites (2-Sprite isolation + checkpoints + egress policy + connectors) · Box (append-only proof vault) · Pinecone (`multilingual-e5-large` integrated embeddings) · Meta Muse (`muse-ember-1.1`) · Python 3.9+/3.13 stdlib (zero external runtime dependencies)
+- **Stack:** Fly.io Sprites (2-Sprite isolation + checkpoints + egress policy + connectors) · Box (append-only proof vault) · Pinecone (`multilingual-e5-large` integrated embeddings) · Meta Muse (`muse-ember-1.1`) · Python 3.9+/3.13 stdlib backend (zero external runtime deps on Sprite) · React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) compiled into `ctrl/static/`
 
 ---
 
@@ -21,11 +21,11 @@ Standard `tar -tzf` exits `0` on silently truncated backups. A `.tar.gz` or `.zi
 
 Open https://backstop-ctrl-b6zs2.sprites.app:
 
-1. **Overview Landing Page (`/`):** Shows the real `tar -tzf → exit 0` vs. Backstop `SILENT_ROT` contrast hydrated live from `/api/runs`, an interactive 4-stage 2-Sprite architecture walkthrough, a direct drag-and-drop backup tester, downloadable sample archives (`GET /api/samples/<name>`), and real recorded totals.
-2. **Unified Proof Desk (`/desk`):**
+1. **Overview Landing Page (`/`):** Shows the real `tar -tzf → exit 0` vs. Backstop `SILENT_ROT` contrast hydrated live from `/api/runs`, an interactive 4-stage 2-Sprite architecture walkthrough, a direct drag-and-drop backup tester, downloadable sample archives (`GET /api/samples/<name>`), a live recorded activity strip, and a subtle drifting `<canvas>` dot-matrix background.
+2. **Backstop Console (`/console`, `/desk` aliased):**
    - **Built-in Drills (`GET /api/fire-drill/stream?scenario=<key>`):** Streams all 6 stages over SSE against `backstop-drill`, real read-only Pinecone search against `backstop-baselines`, `python3 -I` script execution with decoy canary checks, and a real checkpoint `v9` restore (~4.5s–13.6s warm; if Pinecone errors or times out at `6s`, the UI surfaces `warn` instead of disguising a `local-db` fallback as `ok`). Concurrent requests queue cleanly over SSE (`event: queued`) rather than hitting a raw `429` (unless `?no_wait=1` is passed or the queue is full).
    - **Upload Your Own Archive (`POST /api/fire-drill/upload`):** Drop any `.zip`, `.tar.gz`, `.tgz`, or `.tar` up to `5 MiB` (rate-limited at `8/min` per IP, zero Box uploads, zero Meta Muse spend, zero SQLite/Pinecone writes). Pin a healthy `v1` upload as a client-side **Session Baseline** and drop a newer or tampered `v2` to watch Backstop catch silent row or folder drops live.
-   - **Unpacked Files, SQLite & Downloadable Proofs:** Every run — stored Box runs, live Fire Drills, and user uploads — exposes the 4-tab Forensic Inspector (`Diff & Verdict`, `Files & SQLite`, `Verification Script`, `Proof & Trace`) with downloadable `.backstop-proof.json` and `.backstop-proof.md` certificates.
+   - **Unpacked Files, SQLite & Downloadable Proofs:** Built with `shadcn/ui` dark-zinc components, Radix UI primitives, `lucide-react` icons, and loading `<Skeleton>` states — every run exposes the 4-tab Forensic Inspector (`Diff & Verdict`, `Files & SQLite`, `Verification Script`, `Proof & Trace`) with downloadable `.backstop-proof.json` and `.backstop-proof.md` certificates.
 3. **Owner Sync (passphrase-gated):** `POST /api/owner/sync` checks `X-Owner-Passphrase` against `BACKSTOP_OWNER_PASSWORD` (constant-time `hmac.compare_digest`, returns HTTP `401` when absent or wrong) to run live Box Inbox syncs with Meta Muse codegen and Box Proof uploads.
 
 ---
@@ -78,14 +78,14 @@ Live public SSE Fire Drill verified on `https://backstop-ctrl-b6zs2.sprites.app/
 
 ## Codebase & Test Footprint
 
-Zero external Python or frontend runtime dependencies (runs on local Python `3.9.6` and Sprite Python `3.13.17`):
+Zero external Python runtime dependencies on either Sprite (runs on local Python `3.9.6` and Sprite Python `3.13.17`):
 
-- `ctrl/` (`2601` lines Python): `web.py` (`792` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
-- `ctrl/static/` (`124917` bytes total): `index.html` (`34280 B`), `app.css` (`36692 B`), `app.js` (`53945 B`) · `assets/icon.svg` (`496 B`)
+- `ctrl/` (`2622` lines Python): `web.py` (`813` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
+- `frontend/`: React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) source compiling into `ctrl/static/` (`index.html` `899 B`, `app.css` `34724 B`, `app.js` `397762 B`, gzipped `~131.8 kB` total) · `assets/icon.svg` (`496 B`)
 - `drill/` (`736` lines Python): `worker.py` (`683` lines), `protocol.py` (`53` lines)
 - `samples/make_samples.py` (`243` lines Python): deterministic fixture generator
 - `scripts/`: `hour0_probe.py` (`475` lines Python), `deploy.sh`
-- `tests/` (`860` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`21/21` tests passing** (`python3 -m unittest discover -s tests -v`)
+- `tests/` (`876` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`21/21` tests passing** (`python3 -m unittest discover -s tests -v`)
 
 ---
 
@@ -97,6 +97,9 @@ python3 samples/make_samples.py --out samples/out
 
 # Confirm standard tar misses silent rot (exits 0)
 tar -tzf samples/out/life-ledger-w2-silent-rot.tar.gz
+
+# Rebuild the frontend bundle (React + Vite + Tailwind + shadcn/ui -> ctrl/static/)
+cd frontend && npm install && npm run build && cd ..
 
 # Run all 21 unit, pipeline, web/SSE, upload/diff, queue, anti-slop, and Ruler Sabotage tests
 python3 -m unittest discover -s tests -v

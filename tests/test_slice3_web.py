@@ -144,11 +144,15 @@ class BackstopSlice3WebTests(unittest.TestCase):
         with urllib.request.urlopen(f"{self.base}/", timeout=5) as r:
             self.assertEqual(r.status, 200)
             html = r.read().decode("utf-8")
-        with urllib.request.urlopen(f"{self.base}/desk", timeout=5) as r:
-            self.assertEqual(r.status, 200)
-        head_desk = urllib.request.Request(f"{self.base}/desk", method="HEAD")
-        with urllib.request.urlopen(head_desk, timeout=5) as r:
-            self.assertEqual(r.status, 200)
+        for route in ("/console", "/desk"):
+            with urllib.request.urlopen(f"{self.base}{route}", timeout=5) as r:
+                self.assertEqual(r.status, 200)
+            head_req = urllib.request.Request(f"{self.base}{route}", method="HEAD")
+            with urllib.request.urlopen(head_req, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(f"{self.base}/static/..%2Fweb.py", timeout=5)
+        self.assertEqual(ctx.exception.code, 404)
         with urllib.request.urlopen(f"{self.base}/static/app.css", timeout=5) as r:
             self.assertEqual(r.status, 200)
             css = r.read().decode("utf-8")
@@ -156,19 +160,31 @@ class BackstopSlice3WebTests(unittest.TestCase):
             self.assertEqual(r.status, 200)
             js = r.read().decode("utf-8")
 
-        self.assertIn("#0E0F12", css)
-        self.assertIn("IBM Plex Serif", css)
-        self.assertIn("IBM Plex Mono", css)
+        self.assertIn("IBM Plex Serif", html + css)
+        self.assertIn("IBM Plex Mono", html + css)
+        self.assertIn("Inter", html + css)
         self.assertIn("tabular-nums", css)
-        self.assertIn("MIT License", html)
+        self.assertIn("MIT License", html + js)
         license_path = Path(__file__).parent.parent / "LICENSE"
         self.assertTrue(license_path.exists(), "LICENSE file missing at repo root")
         self.assertIn("MIT License", license_path.read_text(encoding="utf-8"))
-        combined = (html + "\n" + css + "\n" + js).lower()
+
+        # Check all authored frontend sources + compiled HTML/CSS for banned hype words
+        # (react-dom contains the HTML boolean attribute name "seamless" for <iframe>).
+        repo_root = Path(__file__).parent.parent
+        authored_parts = [html, css]
+        src_dir = repo_root / "frontend" / "src"
+        if src_dir.exists():
+            for fp in sorted(src_dir.rglob("*")):
+                if fp.is_file() and fp.suffix in (".ts", ".tsx", ".css", ".html"):
+                    authored_parts.append(fp.read_text(encoding="utf-8"))
+        authored_combined = "\n".join(authored_parts).lower()
         for word in BANNED_HYPE:
-            self.assertNotIn(word, combined, f"Banned hype word found: {word}")
+            self.assertNotIn(word, authored_combined, f"Banned hype word found: {word}")
+
+        compiled_combined = (html + "\n" + css + "\n" + js).lower()
         for hex_code in BANNED_PURPLE_HEXES:
-            self.assertNotIn(hex_code, combined, f"Banned purple hex found: {hex_code}")
+            self.assertNotIn(hex_code, compiled_combined, f"Banned purple hex found: {hex_code}")
 
     def test_status_runs_and_proof_endpoints(self) -> None:
         with urllib.request.urlopen(f"{self.base}/api/status", timeout=5) as r:

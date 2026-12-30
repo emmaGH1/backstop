@@ -29,10 +29,33 @@ from .pipeline import run_audit_pipeline
 
 STATIC_DIR = Path(__file__).parent / "static"
 FAVICON_PATH = Path(__file__).parent.parent / "assets" / "icon.svg"
-_ALLOWED_STATIC = {
-    "app.css": "text/css; charset=utf-8",
-    "app.js": "application/javascript; charset=utf-8",
+_STATIC_MIME_BY_EXT = {
+    ".js": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".woff2": "font/woff2",
+    ".json": "application/json; charset=utf-8",
 }
+
+
+def _resolve_static_file(rel_path: str) -> Optional[tuple[Path, str]]:
+    """Safely resolve a static asset path under STATIC_DIR, blocking traversal."""
+    cleaned = urllib.parse.unquote(rel_path).lstrip("/")
+    if not cleaned or "\x00" in cleaned:
+        return None
+    root = STATIC_DIR.resolve()
+    target = (root / cleaned).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    if not target.is_file():
+        return None
+    mime = _STATIC_MIME_BY_EXT.get(target.suffix.lower())
+    if not mime:
+        return None
+    return target, mime
 
 MAX_UPLOAD_ARCHIVE_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_REQUEST_BYTES = 8 * 1024 * 1024
@@ -555,7 +578,7 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
 
     def do_HEAD(self) -> None:  # noqa: N802
         path = urllib.parse.urlparse(self.path).path
-        if path in ("/", "/index.html", "/desk"):
+        if path in ("/", "/index.html", "/console", "/desk"):
             size = (STATIC_DIR / "index.html").stat().st_size
             self._send_head(200, "text/html; charset=utf-8", size)
             return
@@ -563,12 +586,11 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             self._send_head(200, "image/svg+xml", FAVICON_PATH.stat().st_size)
             return
         if path.startswith("/static/"):
-            fname = path[len("/static/") :]
-            if fname in _ALLOWED_STATIC:
-                target = (STATIC_DIR / fname).resolve()
-                if target.parent == STATIC_DIR.resolve() and target.exists():
-                    self._send_head(200, _ALLOWED_STATIC[fname], target.stat().st_size)
-                    return
+            resolved = _resolve_static_file(path[len("/static/") :])
+            if resolved is not None:
+                target, mime = resolved
+                self._send_head(200, mime, target.stat().st_size)
+                return
         if path == "/api/status":
             self._send_head(200, "application/json; charset=utf-8", 0)
             return
@@ -591,7 +613,7 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             self._send_bytes(200, "image/svg+xml", FAVICON_PATH.read_bytes())
             return
 
-        if path in ("/", "/index.html", "/desk"):
+        if path in ("/", "/index.html", "/console", "/desk"):
             index_file = STATIC_DIR / "index.html"
             self._send_bytes(200, "text/html; charset=utf-8", index_file.read_bytes())
             return
@@ -612,12 +634,11 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/static/"):
-            fname = path[len("/static/") :]
-            if fname in _ALLOWED_STATIC:
-                target = (STATIC_DIR / fname).resolve()
-                if target.parent == STATIC_DIR.resolve() and target.exists():
-                    self._send_bytes(200, _ALLOWED_STATIC[fname], target.read_bytes())
-                    return
+            resolved = _resolve_static_file(path[len("/static/") :])
+            if resolved is not None:
+                target, mime = resolved
+                self._send_bytes(200, mime, target.read_bytes())
+                return
             self._send_json(404, {"error": "not_found"})
             return
 

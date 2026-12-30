@@ -7,3 +7,5 @@ __pycache__/
 samples/out/
 data/
 .env*
+node_modules/
+frontend/.vite/
