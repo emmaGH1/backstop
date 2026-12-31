@@ -85,12 +85,12 @@ Live public SSE Fire Drill verified on `https://backstop-ctrl-b6zs2.sprites.app/
 
 Zero external Python runtime dependencies on either Sprite (runs on local Python `3.9.6` and Sprite Python `3.13.17`):
 
-- `ctrl/` (`2628` lines Python): `web.py` (`818` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
-- `frontend/`: React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) source compiling into `ctrl/static/` (`index.html` `2675 B`, `app.css` `37800 B`, `app.js` `406961 B`, gzipped `134.4 kB` total, plus favicon PNGs, `site.webmanifest`, and `1200×630` `og-image.png`) · `assets/icon.svg` (`496 B`) · `assets/landing-preview.png` (`257 KB`)
+- `ctrl/` (`2638` lines Python): `web.py` (`828` lines), `pipeline.py` (`314` lines), `cli.py`, `agent.py`, `policy.py`, `models.py`, `pinecone_client.py`, `box_client.py`, `llm_client.py`, `drill_client.py`, `db.py`, `connectors.py`, `http_client.py`
+- `frontend/`: React + TypeScript + Vite + Tailwind CSS v4 + `shadcn/ui` (Radix UI + `lucide-react`) source compiling into `ctrl/static/` (`index.html` `2812 B`, `app.css` `37800 B`, `app.js` `406961 B`, gzipped `134.4 kB` total, plus favicon ICO/PNGs, `site.webmanifest`, and `1200×630` `og-image.png`) · `assets/icon.svg` (`496 B`) · `assets/favicon.ico` (`815 B`) · `assets/landing-preview.png` (`257 KB`)
 - `drill/` (`736` lines Python): `worker.py` (`683` lines), `protocol.py` (`53` lines)
 - `samples/make_samples.py` (`243` lines Python): deterministic fixture generator
 - `scripts/`: `hour0_probe.py` (`475` lines Python), `deploy.sh`
-- `tests/` (`921` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`22/22` tests passing** (`python3 -m unittest discover -s tests -v`)
+- `tests/` (`923` lines Python): `test_slice1.py`, `test_slice2.py`, `test_slice3_web.py` — **`22/22` tests passing** (`python3 -m unittest discover -s tests -v`)
 
 ---
 

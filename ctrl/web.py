@@ -28,12 +28,14 @@ from .pinecone_client import PineconeClient
 from .pipeline import run_audit_pipeline
 
 STATIC_DIR = Path(__file__).parent / "static"
+FAVICON_ICO_PATH = Path(__file__).parent.parent / "assets" / "favicon.ico"
 FAVICON_PATH = Path(__file__).parent.parent / "assets" / "icon.svg"
 _STATIC_MIME_BY_EXT = {
     ".js": "application/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".ico": "image/x-icon",
     ".woff2": "font/woff2",
     ".json": "application/json; charset=utf-8",
     ".webmanifest": "application/manifest+json; charset=utf-8",
@@ -585,9 +587,13 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
             size = (STATIC_DIR / "index.html").stat().st_size
             self._send_head(200, "text/html; charset=utf-8", size)
             return
-        if path == "/favicon.ico" and FAVICON_PATH.exists():
-            self._send_head(200, "image/svg+xml", FAVICON_PATH.stat().st_size, extra_headers={"Cache-Control": "no-cache"})
-            return
+        if path == "/favicon.ico":
+            if FAVICON_ICO_PATH.exists():
+                self._send_head(200, "image/x-icon", FAVICON_ICO_PATH.stat().st_size, extra_headers={"Cache-Control": "no-cache"})
+                return
+            if FAVICON_PATH.exists():
+                self._send_head(200, "image/svg+xml", FAVICON_PATH.stat().st_size, extra_headers={"Cache-Control": "no-cache"})
+                return
         if path.startswith("/static/"):
             resolved = _resolve_static_file(path[len("/static/") :])
             if resolved is not None:
@@ -614,9 +620,13 @@ class BackstopRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
 
-        if path == "/favicon.ico" and FAVICON_PATH.exists():
-            self._send_bytes(200, "image/svg+xml", FAVICON_PATH.read_bytes(), extra_headers={"Cache-Control": "no-cache"})
-            return
+        if path == "/favicon.ico":
+            if FAVICON_ICO_PATH.exists():
+                self._send_bytes(200, "image/x-icon", FAVICON_ICO_PATH.read_bytes(), extra_headers={"Cache-Control": "no-cache"})
+                return
+            if FAVICON_PATH.exists():
+                self._send_bytes(200, "image/svg+xml", FAVICON_PATH.read_bytes(), extra_headers={"Cache-Control": "no-cache"})
+                return
 
         if path in ("/", "/index.html", "/console", "/desk"):
             index_file = STATIC_DIR / "index.html"

@@ -354,11 +354,13 @@ class BackstopSlice3WebTests(unittest.TestCase):
             self.assertEqual(r.status, 200)
         with urllib.request.urlopen(f"{self.base}/favicon.ico", timeout=5) as r:
             self.assertEqual(r.status, 200)
-            self.assertIn("image/svg+xml", r.headers.get("Content-Type", ""))
+            self.assertIn("image/x-icon", r.headers.get("Content-Type", ""))
             self.assertEqual(r.headers.get("Cache-Control"), "no-cache")
+            ico_data = r.read()
+            self.assertTrue(ico_data.startswith(b"\x00\x00\x01\x00"), "Expected binary ICO magic header")
         with urllib.request.urlopen(f"{self.base}/", timeout=5) as r:
             index_html = r.read().decode("utf-8")
-        self.assertIn("/static/icon.svg?v=2", index_html)
+        self.assertIn("/static/icon.svg?v=3", index_html)
         self.assertIn('property="og:image"', index_html)
         self.assertIn('name="twitter:card"', index_html)
         for asset_path, expected_mime in (

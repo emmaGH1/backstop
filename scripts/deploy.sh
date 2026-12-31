@@ -62,8 +62,8 @@ if [ "$WITH_DRILL" -eq 1 ]; then
   chmod 600 .env.deploy
 fi
 
-echo "==> Packaging ctrl/ + drill/protocol.py + samples/make_samples.py + assets/icon.svg"
-COPYFILE_DISABLE=1 tar -czf /tmp/backstop-ctrl.tar.gz ctrl drill/__init__.py drill/protocol.py samples/make_samples.py assets/icon.svg
+echo "==> Packaging ctrl/ + drill/protocol.py + samples/make_samples.py + assets/{favicon.ico,icon.svg}"
+COPYFILE_DISABLE=1 tar -czf /tmp/backstop-ctrl.tar.gz ctrl drill/__init__.py drill/protocol.py samples/make_samples.py assets/favicon.ico assets/icon.svg
 fly sprites file push -o "$ORG" /tmp/backstop-ctrl.tar.gz "${CTRL_SPRITE}:/tmp/backstop-ctrl.tar.gz"
 rm -f /tmp/backstop-ctrl.tar.gz
 
